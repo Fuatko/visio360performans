@@ -2,19 +2,14 @@
 /**
  * Migration (sql/survey-ai-kind-identity.sql) uygulandıktan sonra çalıştır.
  *
- * Kanıt: POST /api/admin/surveys/identity-analyze sonrası
- * survey_ai_analyses'te kind='identity' satırı oluşur.
+ * Kanıtlar:
+ *  1) kind CHECK identity içeriyor
+ *  2) POST refresh=true → AI + survey_ai_analyses kind=identity satır artışı
+ *  3) POST refresh=false (2. çağrı) → from_cache=true, AI yok; GET de cache döner
  *
- * Gerekli env:
- *   BASE_URL          (örn. http://127.0.0.1:3460)
- *   VISIO360_SESSION  (super_admin oturum cookie değeri)
- *   PG_DATABASE_URL   (veya SSH/psql ile doğrula)
- *   SURVEY_ID         (varsayılan: Visio Academy Eksen 2 demo)
- *
- * Kullanım:
- *   BASE_URL=... VISIO360_SESSION=... PG_DATABASE_URL=... node scripts/verify-identity-ai-cache.mjs
+ * Env: BASE_URL, VISIO360_SESSION, PG_DATABASE_URL, SURVEY_ID?
  */
-import { readFileSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync, unlinkSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import pg from 'pg'
@@ -41,29 +36,58 @@ loadEnv()
 
 const BASE = (process.env.BASE_URL || 'http://127.0.0.1:3460').replace(/\/$/, '')
 const SESSION = (process.env.VISIO360_SESSION || '').trim()
-const SURVEY_ID =
-  process.env.SURVEY_ID || 'f4138982-5fa3-4629-8597-44ac31ebd053'
-const LANG = process.env.LANG_AI || 'tr'
+const SURVEY_ID = process.env.SURVEY_ID || 'f4138982-5fa3-4629-8597-44ac31ebd053'
+const DUMP = process.env.DUMP_AI_PROMPT_PATH || resolve(root, '.evidence-tmp/identity-ai-prompt.txt')
 
 if (!SESSION) {
-  console.error('VISIO360_SESSION gerekli (visio360_session cookie değeri)')
+  console.error('VISIO360_SESSION gerekli')
   process.exit(1)
 }
 if (!process.env.PG_DATABASE_URL) {
-  console.error('PG_DATABASE_URL gerekli (insert doğrulaması için)')
+  console.error('PG_DATABASE_URL gerekli')
   process.exit(1)
 }
 
 const client = new pg.Client({
   connectionString: process.env.PG_DATABASE_URL,
-  ssl: /sslmode=require|verify-full/.test(process.env.PG_DATABASE_URL || '')
+  ssl: /127\.0\.0\.1|localhost/.test(process.env.PG_DATABASE_URL || '')
     ? { rejectUnauthorized: false }
-    : undefined,
+    : /sslmode=require|verify-full/.test(process.env.PG_DATABASE_URL || '')
+      ? { rejectUnauthorized: false }
+      : undefined,
 })
 
+async function api(method, path, body) {
+  const t0 = Date.now()
+  const resp = await fetch(`${BASE}${path}`, {
+    method,
+    headers: {
+      ...(body ? { 'content-type': 'application/json' } : {}),
+      cookie: `visio360_session=${SESSION}`,
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  const text = await resp.text()
+  let json
+  try {
+    json = JSON.parse(text)
+  } catch {
+    json = { raw: text.slice(0, 300) }
+  }
+  return { status: resp.status, ms: Date.now() - t0, json, text }
+}
+
+async function countIdentity() {
+  const r = await client.query(
+    `select count(*)::int as n from survey_ai_analyses where survey_id = $1 and kind = 'identity'`,
+    [SURVEY_ID]
+  )
+  return r.rows[0].n
+}
+
 async function main() {
-  // 1) Kısıt 'identity' içeriyor mu?
   await client.connect()
+
   const con = await client.query(
     `select pg_get_constraintdef(oid) as def
        from pg_constraint
@@ -72,95 +96,96 @@ async function main() {
   )
   const def = con.rows[0]?.def || ''
   const allowsIdentity = def.includes("'identity'")
-  console.log(
-    JSON.stringify(
-      {
-        step: 'constraint',
-        table: 'survey_ai_analyses',
-        constraint: 'survey_ai_analyses_kind_check',
-        def,
-        allows_identity: allowsIdentity,
-      },
-      null,
-      2
-    )
-  )
+  console.log(JSON.stringify({ evidence: 1, constraint_def: def, allows_identity: allowsIdentity }, null, 2))
   if (!allowsIdentity) {
-    console.error('FAIL: kind CHECK henüz identity içermiyor — önce sql/survey-ai-kind-identity.sql uygula')
+    console.error('FAIL evidence 1')
     process.exit(1)
   }
 
-  const before = await client.query(
-    `select count(*)::int as n
-       from survey_ai_analyses
-      where survey_id = $1 and kind = 'identity'`,
-    [SURVEY_ID]
-  )
-  const beforeN = before.rows[0].n
+  const before = await countIdentity()
+  if (existsSync(DUMP)) unlinkSync(DUMP)
 
-  // 2) Gerçek API çağrısı
-  const resp = await fetch(`${BASE}/api/admin/surveys/identity-analyze`, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      cookie: `visio360_session=${SESSION}`,
-    },
-    body: JSON.stringify({ survey_id: SURVEY_ID, lang: LANG }),
+  // Evidence 2: force AI + insert
+  const post1 = await api('POST', '/api/admin/surveys/identity-analyze', {
+    survey_id: SURVEY_ID,
+    lang: 'tr',
+    refresh: true,
   })
-  const bodyText = await resp.text()
-  let body
-  try {
-    body = JSON.parse(bodyText)
-  } catch {
-    body = { raw: bodyText.slice(0, 400) }
-  }
+  const after = await countIdentity()
+  const inserted = after > before
   console.log(
     JSON.stringify(
       {
-        step: 'api',
-        http_status: resp.status,
-        success: body?.success,
-        model: body?.model || null,
-        has_fallback: !!body?.fallback,
-        body_first_200: bodyText.slice(0, 200),
+        evidence: 2,
+        before_identity_rows: before,
+        after_identity_rows: after,
+        inserted,
+        http_status: post1.status,
+        success: post1.json?.success,
+        from_cache: post1.json?.from_cache,
+        model: post1.json?.model,
+        has_fallback: !!post1.json?.fallback,
+        prompt_dumped: existsSync(DUMP),
+        ms: post1.ms,
       },
       null,
       2
     )
   )
-  if (resp.status !== 200 || !body?.success || body?.fallback) {
-    console.error('FAIL: identity-analyze gerçek AI başarısı vermedi')
+  if (
+    post1.status !== 200 ||
+    !post1.json?.success ||
+    post1.json?.from_cache ||
+    post1.json?.fallback ||
+    !inserted
+  ) {
+    console.error('FAIL evidence 2')
     process.exit(1)
   }
 
-  // 3) kind=identity satırı
-  const after = await client.query(
-    `select id, kind, model, response_count, created_at,
-            left(payload::text, 120) as payload_head
-       from survey_ai_analyses
-      where survey_id = $1 and kind = 'identity'
-      order by created_at desc
-      limit 3`,
-    [SURVEY_ID]
+  // Evidence 3: second call without refresh → cache, no AI
+  if (existsSync(DUMP)) unlinkSync(DUMP)
+  const post2 = await api('POST', '/api/admin/surveys/identity-analyze', {
+    survey_id: SURVEY_ID,
+    lang: 'tr',
+    refresh: false,
+  })
+  const after2 = await countIdentity()
+  const get1 = await api(
+    'GET',
+    `/api/admin/surveys/identity-analyze?survey_id=${encodeURIComponent(SURVEY_ID)}`
   )
-  const afterN = (
-    await client.query(
-      `select count(*)::int as n from survey_ai_analyses where survey_id = $1 and kind = 'identity'`,
-      [SURVEY_ID]
-    )
-  ).rows[0].n
+  const cacheOk =
+    post2.status === 200 &&
+    post2.json?.success === true &&
+    post2.json?.from_cache === true &&
+    !!post2.json?.report &&
+    !existsSync(DUMP) &&
+    after2 === after &&
+    get1.json?.from_cache === true &&
+    !!get1.json?.cached?.report
 
-  const latest = after.rows[0] || null
-  const ok = afterN > beforeN && latest && latest.kind === 'identity'
   console.log(
     JSON.stringify(
       {
-        step: 'db_row',
-        before_identity_rows: beforeN,
-        after_identity_rows: afterN,
-        inserted: afterN > beforeN,
-        latest,
-        PASS: ok,
+        evidence: 3,
+        post_second: {
+          http_status: post2.status,
+          from_cache: post2.json?.from_cache,
+          model: post2.json?.model,
+          has_report: !!post2.json?.report,
+          ms: post2.ms,
+          prompt_dumped: existsSync(DUMP),
+        },
+        get_open: {
+          http_status: get1.status,
+          from_cache: get1.json?.from_cache,
+          has_cached_report: !!get1.json?.cached?.report,
+          cached_at: get1.json?.cached?.created_at || null,
+          ms: get1.ms,
+        },
+        identity_rows_unchanged: after2 === after,
+        PASS: cacheOk,
       },
       null,
       2
@@ -168,7 +193,11 @@ async function main() {
   )
 
   await client.end()
-  process.exit(ok ? 0 : 1)
+  if (!cacheOk) {
+    console.error('FAIL evidence 3')
+    process.exit(1)
+  }
+  console.log(JSON.stringify({ ALL_PASS: true }, null, 2))
 }
 
 main().catch(async (e) => {

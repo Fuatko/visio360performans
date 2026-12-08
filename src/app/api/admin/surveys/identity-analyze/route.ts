@@ -39,6 +39,27 @@ type Body = {
   survey_id?: string
   survey_ids?: string[]
   lang?: string
+  /** true → önbelleği yok say, yeni AI üret. false/eksik → tek ankette kayıtlı identity varsa onu dön. */
+  refresh?: boolean
+}
+
+async function loadIdentityCache(supabase: any, surveyId: string) {
+  const { data: cached } = isPgEnabled()
+    ? await pgReadOne(
+        `select payload, model, response_count, created_at from survey_ai_analyses
+           where survey_id = $1 and kind = 'identity'
+           order by created_at desc limit 1`,
+        [surveyId]
+      )
+    : await supabase
+        .from('survey_ai_analyses')
+        .select('payload, model, response_count, created_at')
+        .eq('survey_id', surveyId)
+        .eq('kind', 'identity')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+  return cached
 }
 
 async function authorizeSurvey(supabase: any, surveyId: string, s: any) {
@@ -175,26 +196,13 @@ export async function GET(req: NextRequest) {
   })
   const rollup = computeIdentityRollup(analytics, config, questionCodeById)
 
-  const { data: cached } = isPgEnabled()
-    ? await pgReadOne(
-        `select payload, model, response_count, created_at from survey_ai_analyses
-           where survey_id = $1 and kind = 'identity'
-           order by created_at desc limit 1`,
-        [surveyId]
-      )
-    : await supabase
-        .from('survey_ai_analyses')
-        .select('payload, model, response_count, created_at')
-        .eq('survey_id', surveyId)
-        .eq('kind', 'identity')
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
+  const cached = await loadIdentityCache(supabase, surveyId)
 
   return NextResponse.json({
     success: true,
     configured: true,
     rollup,
+    from_cache: !!cached,
     cached: cached
       ? {
           report: (cached as any).payload,
@@ -222,6 +230,7 @@ export async function POST(req: NextRequest) {
 
   const body = (await req.json().catch(() => ({}))) as Body
   const lang = (['tr', 'en', 'fr'].includes(String(body.lang)) ? body.lang : 'tr') as 'tr' | 'en' | 'fr'
+  const refresh = body.refresh === true
   const ids = Array.from(
     new Set(
       [
@@ -250,6 +259,34 @@ export async function POST(req: NextRequest) {
   const config = readIdentityConfig(settings)
   if (!config) {
     return NextResponse.json({ success: false, error: 'identity_not_configured' }, { status: 400 })
+  }
+
+  // Tek anket + refresh yok → kayıtlı identity raporu varsa AI çağırma (ai-analyze GET cache deseni).
+  if (ids.length === 1 && !refresh) {
+    const cached = await loadIdentityCache(supabase, ids[0])
+    if (cached) {
+      const bundle = await loadSurveyBundle(supabase, ids[0])
+      const analyticsCached = computeSurveyAnalytics(
+        bundle.questions as any,
+        bundle.responses as any,
+        bundle.answers
+      )
+      const codesCached = await resolveQuestionCodesByText({
+        organizationId: orgId,
+        questions: (bundle.questions as any[]).map((q) => ({ id: String(q.id), text: String(q.text || '') })),
+        supabase,
+      })
+      const rollupCached = computeIdentityRollup(analyticsCached, config, codesCached)
+      return NextResponse.json({
+        success: true,
+        from_cache: true,
+        report: (cached as any).payload,
+        rollup: rollupCached,
+        model: (cached as any).model,
+        response_count: (cached as any).response_count,
+        cached_at: (cached as any).created_at,
+      })
+    }
   }
 
   // Tek anket: doğrudan; çoklu: combine
@@ -356,6 +393,7 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({
     success: true,
+    from_cache: false,
     report,
     rollup,
     model: ai.model,

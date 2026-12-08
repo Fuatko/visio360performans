@@ -132,7 +132,9 @@ export function SurveyIdentityPanel({
     setRunning(true)
     try {
       const body =
-        ids.length === 1 ? { survey_id: ids[0], lang } : { survey_ids: ids, lang }
+        ids.length === 1
+          ? { survey_id: ids[0], lang, refresh: !!report }
+          : { survey_ids: ids, lang, refresh: true }
       const resp = await fetch('/api/admin/surveys/identity-analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -155,7 +157,7 @@ export function SurveyIdentityPanel({
     } finally {
       setRunning(false)
     }
-  }, [ids, lang])
+  }, [ids, lang, report])
 
   if (loading) {
     return (
