@@ -322,24 +322,30 @@ export async function POST(req: NextRequest) {
   }
 
   const report = ai.data
-  // Tek anket için önbelleğe yaz (çoklu birleşik cache şeması yok — şema değişikliği yok)
+  // Tek anket için önbelleğe yaz (çoklu birleşik cache şeması yok — şema değişikliği yok).
+  // survey_ai_analyses.kind CHECK listesinde 'identity' yok; insert başarısız olsa da
+  // AI çıktısı istemciye döner (şema genişletmeden).
   if (ids.length === 1) {
-    if (isPgEnabled()) {
-      await withActor(buildActor(s), async (c) => {
-        await c.query(
-          `insert into survey_ai_analyses (survey_id, kind, payload, model, response_count)
-             values ($1, $2, $3::jsonb, $4, $5)`,
-          [ids[0], 'identity', JSON.stringify(report), ai.model, analytics.responseCount]
-        )
-      })
-    } else {
-      await supabase.from('survey_ai_analyses').insert({
-        survey_id: ids[0],
-        kind: 'identity',
-        payload: report as any,
-        model: ai.model,
-        response_count: analytics.responseCount,
-      })
+    try {
+      if (isPgEnabled()) {
+        await withActor(buildActor(s), async (c) => {
+          await c.query(
+            `insert into survey_ai_analyses (survey_id, kind, payload, model, response_count)
+               values ($1, $2, $3::jsonb, $4, $5)`,
+            [ids[0], 'identity', JSON.stringify(report), ai.model, analytics.responseCount]
+          )
+        })
+      } else {
+        await supabase.from('survey_ai_analyses').insert({
+          survey_id: ids[0],
+          kind: 'identity',
+          payload: report as any,
+          model: ai.model,
+          response_count: analytics.responseCount,
+        })
+      }
+    } catch {
+      /* cache optional */
     }
   }
 
