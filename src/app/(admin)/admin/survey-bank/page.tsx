@@ -290,7 +290,12 @@ export default function SurveyBankPage() {
                     const scored = r.options.filter((o) => typeof o.score === 'number').length
                     const unscored = r.options.length - scored
                     const flags = langFlags(r)
-                    const openFr = !!expanded[r.id]
+                    const detailOpen = !!expanded[r.id]
+                    const missing = t('surveyBankMissingLang', lang)
+                    const scoreNone = t('surveyBankScoreNone', lang)
+                    const cell = (v: unknown) => (filled(v) ? String(v) : missing)
+                    const scoreCell = (score: number | null | undefined) =>
+                      typeof score === 'number' ? String(score) : scoreNone
                     return (
                       <div key={r.id} className="px-3 py-2">
                         <div className="flex items-start justify-between gap-3">
@@ -300,7 +305,7 @@ export default function SurveyBankPage() {
                             onClick={() =>
                               setExpanded((p) => ({ ...p, [r.id]: !p[r.id] }))
                             }
-                            title={flags.fr ? (openFr ? t('surveyBankHideFr', lang) : t('surveyBankShowFr', lang)) : t('surveyBankNoFr', lang)}
+                            title={detailOpen ? t('surveyBankHideDetail', lang) : t('surveyBankShowDetail', lang)}
                           >
                             <div className="flex flex-wrap items-center gap-1.5 mb-1">
                               {flags.tr ? (
@@ -335,35 +340,40 @@ export default function SurveyBankPage() {
                             <Trash2 className="w-4 h-4" />
                           </Button>
                         </div>
-                        {openFr && flags.fr ? (
-                          <div className="mt-2 ml-0 sm:ml-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3 space-y-2">
-                            <div>
-                              <div className="text-[10px] uppercase tracking-wide text-[var(--muted)]">
-                                {t('surveyBankFrQuestion', lang)}
-                              </div>
-                              <div className="text-sm text-[var(--foreground)] mt-0.5">
-                                {filled(r.text_fr) ? r.text_fr : '—'}
-                              </div>
-                            </div>
-                            {!isOpen && r.options.some((o) => filled(o.label_fr)) ? (
-                              <div>
-                                <div className="text-[10px] uppercase tracking-wide text-[var(--muted)]">
-                                  {t('surveyBankFrOptions', lang)}
-                                </div>
-                                <ol className="mt-1 space-y-1 list-decimal list-inside text-sm text-[var(--foreground)]">
-                                  {r.options.map((o, i) =>
-                                    filled(o.label_fr) ? (
-                                      <li key={`${r.id}-fr-${i}`}>
-                                        {o.label_fr}
-                                        {typeof o.score === 'number' ? (
-                                          <span className="text-[var(--muted)] text-xs"> · {o.score}</span>
-                                        ) : null}
-                                      </li>
-                                    ) : null
-                                  )}
-                                </ol>
-                              </div>
-                            ) : null}
+                        {detailOpen ? (
+                          <div className="mt-2 overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface-2)]">
+                            <table className="min-w-full text-sm">
+                              <thead>
+                                <tr className="border-b border-[var(--border)] text-left text-[10px] uppercase tracking-wide text-[var(--muted)]">
+                                  <th className="px-3 py-2 w-16">{t('surveyBankColScore', lang)}</th>
+                                  <th className="px-3 py-2 min-w-[12rem]">{t('surveyBankLangTr', lang)}</th>
+                                  <th className="px-3 py-2 min-w-[12rem]">{t('surveyBankLangFr', lang)}</th>
+                                  <th className="px-3 py-2 min-w-[12rem]">{t('surveyBankLangEn', lang)}</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-[var(--border)]">
+                                <tr className="align-top">
+                                  <td className="px-3 py-2 text-xs text-[var(--muted)]">
+                                    {t('surveyBankColQuestion', lang)}
+                                  </td>
+                                  <td className="px-3 py-2 text-[var(--foreground)]">{cell(r.text_tr)}</td>
+                                  <td className="px-3 py-2 text-[var(--foreground)]">{cell(r.text_fr)}</td>
+                                  <td className="px-3 py-2 text-[var(--foreground)]">{cell(r.text_en)}</td>
+                                </tr>
+                                {!isOpen
+                                  ? r.options.map((o, i) => (
+                                      <tr key={`${r.id}-opt-${i}`} className="align-top">
+                                        <td className="px-3 py-2 text-xs tabular-nums text-[var(--muted)]">
+                                          {scoreCell(o.score)}
+                                        </td>
+                                        <td className="px-3 py-2 text-[var(--foreground)]">{cell(o.label)}</td>
+                                        <td className="px-3 py-2 text-[var(--foreground)]">{cell(o.label_fr)}</td>
+                                        <td className="px-3 py-2 text-[var(--foreground)]">{cell(o.label_en)}</td>
+                                      </tr>
+                                    ))
+                                  : null}
+                              </tbody>
+                            </table>
                           </div>
                         ) : null}
                       </div>
