@@ -1,10 +1,6 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  experimental: {
-    // next upgrade --agent=security (16.4.3 → 16.5.1)
-    agentUpgrade: "security",
-  },
   images: {
     // Brand logos can come from org settings as remote URLs or data URLs.
     // Keep this permissive enough for production while still defaulting to https.
