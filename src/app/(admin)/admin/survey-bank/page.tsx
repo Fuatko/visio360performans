@@ -9,6 +9,13 @@ import { useAdminContextStore } from '@/store/admin-context'
 import { useAuthStore } from '@/store/auth'
 import { parseSurveyBankWorkbook, type BankSheetParse } from '@/lib/survey-bank-import'
 
+type BankOption = {
+  label: string
+  score: number | null
+  label_en?: string | null
+  label_fr?: string | null
+}
+
 type BankRow = {
   id: string
   organization_id: string | null
@@ -18,8 +25,23 @@ type BankRow = {
   audience: string
   question_type?: string
   text_tr: string
+  text_en?: string | null
+  text_fr?: string | null
   respondent_note: string | null
-  options: Array<{ label: string; score: number | null }>
+  options: BankOption[]
+}
+
+function filled(v: unknown): boolean {
+  return String(v ?? '').trim().length > 0
+}
+
+function langFlags(r: BankRow): { tr: boolean; en: boolean; fr: boolean } {
+  const opts = Array.isArray(r.options) ? r.options : []
+  const en =
+    filled(r.text_en) || opts.some((o) => filled(o.label_en))
+  const fr =
+    filled(r.text_fr) || opts.some((o) => filled(o.label_fr))
+  return { tr: filled(r.text_tr), en, fr }
 }
 
 export default function SurveyBankPage() {
@@ -34,6 +56,7 @@ export default function SurveyBankPage() {
   const [sheets, setSheets] = useState<BankSheetParse[]>([])
   const [meta, setMeta] = useState<Record<string, { mainTheme: string; audience: string }>>({})
   const [q, setQ] = useState('')
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const fileRef = useRef<HTMLInputElement>(null)
 
   const audienceLabel = useCallback(
@@ -138,7 +161,7 @@ export default function SurveyBankPage() {
     const needle = q.trim().toLocaleLowerCase('tr')
     if (!needle) return items
     return items.filter((r) =>
-      `${r.main_theme} ${r.sub_theme || ''} ${r.question_code || ''} ${r.text_tr}`
+      `${r.main_theme} ${r.sub_theme || ''} ${r.question_code || ''} ${r.text_tr} ${r.text_fr || ''} ${r.text_en || ''}`
         .toLocaleLowerCase('tr')
         .includes(needle)
     )
@@ -266,25 +289,83 @@ export default function SurveyBankPage() {
                     const isOpen = r.question_type === 'text'
                     const scored = r.options.filter((o) => typeof o.score === 'number').length
                     const unscored = r.options.length - scored
+                    const flags = langFlags(r)
+                    const openFr = !!expanded[r.id]
                     return (
-                      <div key={r.id} className="flex items-start justify-between gap-3 px-3 py-2">
-                        <div className="min-w-0">
-                          <div className="text-sm text-[var(--foreground)]">
-                            {r.question_code ? <span className="text-[var(--muted)]">{r.question_code} · </span> : null}
-                            {r.text_tr}
-                          </div>
-                          <div className="text-xs text-[var(--muted)] mt-0.5">
-                            {r.sub_theme || '-'} ·{' '}
-                            {isOpen
-                              ? t('surveyBankOpenEnded', lang)
-                              : `${t('surveyBankScored', lang).replace('{n}', String(scored))}${
-                                  unscored ? ` · ${unscored} ${t('surveyBankNoScore', lang)}` : ''
-                                }`}
-                          </div>
+                      <div key={r.id} className="px-3 py-2">
+                        <div className="flex items-start justify-between gap-3">
+                          <button
+                            type="button"
+                            className="min-w-0 text-left flex-1"
+                            onClick={() =>
+                              setExpanded((p) => ({ ...p, [r.id]: !p[r.id] }))
+                            }
+                            title={flags.fr ? (openFr ? t('surveyBankHideFr', lang) : t('surveyBankShowFr', lang)) : t('surveyBankNoFr', lang)}
+                          >
+                            <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                              {flags.tr ? (
+                                <Badge variant="gray">{t('surveyBankLangTr', lang)}</Badge>
+                              ) : null}
+                              {flags.fr ? (
+                                <Badge>{t('surveyBankLangFr', lang)}</Badge>
+                              ) : null}
+                              {flags.en ? (
+                                <Badge variant="gray">{t('surveyBankLangEn', lang)}</Badge>
+                              ) : null}
+                              {!flags.fr ? (
+                                <span className="text-[10px] text-[var(--muted)]">{t('surveyBankNoFr', lang)}</span>
+                              ) : null}
+                            </div>
+                            <div className="text-sm text-[var(--foreground)]">
+                              {r.question_code ? (
+                                <span className="text-[var(--muted)]">{r.question_code} · </span>
+                              ) : null}
+                              {r.text_tr}
+                            </div>
+                            <div className="text-xs text-[var(--muted)] mt-0.5">
+                              {r.sub_theme || '-'} ·{' '}
+                              {isOpen
+                                ? t('surveyBankOpenEnded', lang)
+                                : `${t('surveyBankScored', lang).replace('{n}', String(scored))}${
+                                    unscored ? ` · ${unscored} ${t('surveyBankNoScore', lang)}` : ''
+                                  }`}
+                            </div>
+                          </button>
+                          <Button variant="secondary" onClick={() => void removeRow(r.id)}>
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
                         </div>
-                        <Button variant="secondary" onClick={() => void removeRow(r.id)}>
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
+                        {openFr && flags.fr ? (
+                          <div className="mt-2 ml-0 sm:ml-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3 space-y-2">
+                            <div>
+                              <div className="text-[10px] uppercase tracking-wide text-[var(--muted)]">
+                                {t('surveyBankFrQuestion', lang)}
+                              </div>
+                              <div className="text-sm text-[var(--foreground)] mt-0.5">
+                                {filled(r.text_fr) ? r.text_fr : '—'}
+                              </div>
+                            </div>
+                            {!isOpen && r.options.some((o) => filled(o.label_fr)) ? (
+                              <div>
+                                <div className="text-[10px] uppercase tracking-wide text-[var(--muted)]">
+                                  {t('surveyBankFrOptions', lang)}
+                                </div>
+                                <ol className="mt-1 space-y-1 list-decimal list-inside text-sm text-[var(--foreground)]">
+                                  {r.options.map((o, i) =>
+                                    filled(o.label_fr) ? (
+                                      <li key={`${r.id}-fr-${i}`}>
+                                        {o.label_fr}
+                                        {typeof o.score === 'number' ? (
+                                          <span className="text-[var(--muted)] text-xs"> · {o.score}</span>
+                                        ) : null}
+                                      </li>
+                                    ) : null
+                                  )}
+                                </ol>
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : null}
                       </div>
                     )
                   })}
