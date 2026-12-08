@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from 'next/navigation'
 import { Card, CardBody, CardHeader, CardTitle, Button, toast, ToastContainer } from '@/components/ui'
 import { Loader2, Check, ChevronUp, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Lang, pickLangText, t } from '@/lib/i18n'
+import { resolveSurveyLangFrom } from '@/lib/survey-lang'
 import {
   pickOptionLabel,
   readSurveyOptions,
@@ -13,19 +14,23 @@ import {
   type SurveyOptionLang,
 } from '@/lib/survey-options'
 
-/** Davet linki `?lang=fr|en|tr` — yoksa tarayıcıda saklı dil, yoksa tr. */
+/** ?lang → localStorage → navigator.language → tr. */
 function resolveSurveyLang(search: URLSearchParams | null): Lang {
-  const q = String(search?.get('lang') || '')
-    .trim()
-    .toLowerCase()
-  if (q === 'en' || q === 'fr' || q === 'tr') return q
+  let stored: string | null = null
+  let browser: string | null = null
   try {
-    const saved = typeof window !== 'undefined' ? window.localStorage.getItem('visio360_prelogin_lang') : null
-    if (saved === 'en' || saved === 'fr' || saved === 'tr') return saved
+    if (typeof window !== 'undefined') {
+      stored = window.localStorage.getItem('visio360_prelogin_lang')
+      browser = window.navigator?.language || null
+    }
   } catch {
     // yoksay
   }
-  return 'tr'
+  return resolveSurveyLangFrom({
+    queryLang: search?.get('lang'),
+    storedLang: stored,
+    browserLang: browser,
+  })
 }
 
 type SQuestion = {

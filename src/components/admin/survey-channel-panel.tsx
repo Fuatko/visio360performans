@@ -57,11 +57,11 @@ export default function SurveyChannelPanel({
     () => (typeof window === 'undefined' ? '' : window.location.origin),
     []
   )
-  // Davet dilini query ile taşır: /survey/<slug>?lang=fr&k=<jeton>
+  // Dil yalnızca açık seçimle eklenir — admin arayüz dili linke gömülmez.
   const linkOf = useCallback(
-    (c: Channel, linkLang: Lang = lang) =>
+    (c: Channel, linkLang: 'tr' | 'fr') =>
       `${baseUrl}/survey/${slug}?lang=${linkLang}&k=${c.token}`,
-    [baseUrl, slug, lang]
+    [baseUrl, slug]
   )
 
   const add = useCallback(async () => {
@@ -142,9 +142,9 @@ export default function SurveyChannelPanel({
   )
 
   const copy = useCallback(
-    async (c: Channel) => {
+    async (c: Channel, linkLang: 'tr' | 'fr') => {
       try {
-        await navigator.clipboard.writeText(linkOf(c))
+        await navigator.clipboard.writeText(linkOf(c, linkLang))
         toast(t('channelCopied', lang), 'success')
       } catch {
         toast(t('channelCopyFailed', lang), 'error')
@@ -153,15 +153,18 @@ export default function SurveyChannelPanel({
     [linkOf, lang]
   )
 
-  const copyAll = useCallback(async () => {
-    const text = channels.map((c) => `${c.label}\t${linkOf(c)}`).join('\n')
-    try {
-      await navigator.clipboard.writeText(text)
-      toast(t('channelCopied', lang), 'success')
-    } catch {
-      toast(t('channelCopyFailed', lang), 'error')
-    }
-  }, [channels, linkOf, lang])
+  const copyAll = useCallback(
+    async (linkLang: 'tr' | 'fr') => {
+      const text = channels.map((c) => `${c.label}\t${linkOf(c, linkLang)}`).join('\n')
+      try {
+        await navigator.clipboard.writeText(text)
+        toast(t('channelCopied', lang), 'success')
+      } catch {
+        toast(t('channelCopyFailed', lang), 'error')
+      }
+    },
+    [channels, linkOf, lang]
+  )
 
   if (loading) {
     return (
@@ -225,12 +228,18 @@ export default function SurveyChannelPanel({
       ) : (
         <Card>
           <CardBody className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-sm font-semibold text-[var(--foreground)]">{t('channelListTitle', lang)}</div>
-              <Button variant="secondary" onClick={copyAll} disabled={busy}>
-                <Copy className="w-4 h-4" />
-                {t('channelCopyAll', lang)}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" onClick={() => void copyAll('tr')} disabled={busy}>
+                  <Copy className="w-4 h-4" />
+                  {t('channelCopyAllTr', lang)}
+                </Button>
+                <Button variant="secondary" onClick={() => void copyAll('fr')} disabled={busy}>
+                  <Copy className="w-4 h-4" />
+                  {t('channelCopyAllFr', lang)}
+                </Button>
+              </div>
             </div>
 
             <div className="overflow-x-auto">
@@ -262,11 +271,19 @@ export default function SurveyChannelPanel({
                           <div className="flex items-center justify-end gap-1">
                             <button
                               type="button"
-                              onClick={() => void copy(c)}
-                              title={t('channelCopyOne', lang)}
-                              className="p-1.5 text-[var(--muted)] hover:text-[var(--foreground)]"
+                              onClick={() => void copy(c, 'tr')}
+                              title={t('channelCopyTr', lang)}
+                              className="px-1.5 py-1 text-xs font-medium text-[var(--muted)] hover:text-[var(--foreground)]"
                             >
-                              <Copy className="w-4 h-4" />
+                              TR
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void copy(c, 'fr')}
+                              title={t('channelCopyFr', lang)}
+                              className="px-1.5 py-1 text-xs font-medium text-[var(--muted)] hover:text-[var(--foreground)]"
+                            >
+                              FR
                             </button>
                             <button
                               type="button"
