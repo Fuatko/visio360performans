@@ -322,9 +322,9 @@ export async function POST(req: NextRequest) {
   }
 
   const report = ai.data
-  // Tek anket için önbelleğe yaz (çoklu birleşik cache şeması yok — şema değişikliği yok).
-  // survey_ai_analyses.kind CHECK listesinde 'identity' yok; insert başarısız olsa da
-  // AI çıktısı istemciye döner (şema genişletmeden).
+  // Tek anket için önbelleğe yaz. kind='identity' CHECK'te olmalı
+  // (sql/survey-ai-kind-identity.sql). Insert başarısız olsa da AI yanıtı döner;
+  // hata sunucu loguna yazılır — sessiz yutulmaz.
   if (ids.length === 1) {
     try {
       if (isPgEnabled()) {
@@ -336,16 +336,21 @@ export async function POST(req: NextRequest) {
           )
         })
       } else {
-        await supabase.from('survey_ai_analyses').insert({
+        const { error: insertErr } = await supabase.from('survey_ai_analyses').insert({
           survey_id: ids[0],
           kind: 'identity',
           payload: report as any,
           model: ai.model,
           response_count: analytics.responseCount,
         })
+        if (insertErr) throw insertErr
       }
-    } catch {
-      /* cache optional */
+    } catch (err) {
+      console.error('[identity-analyze] survey_ai_analyses insert failed', {
+        survey_id: ids[0],
+        kind: 'identity',
+        error: err instanceof Error ? err.message : String(err),
+      })
     }
   }
 
