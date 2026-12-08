@@ -1,6 +1,11 @@
 import * as XLSX from 'xlsx'
 
-export type BankOption = { label: string; score: number | null }
+export type BankOption = {
+  label: string
+  score: number | null
+  label_en?: string | null
+  label_fr?: string | null
+}
 
 export type BankQuestionType = 'single' | 'text'
 
@@ -8,6 +13,8 @@ export type BankQuestionDraft = {
   question_code: string | null
   sub_theme: string | null
   text_tr: string
+  text_en?: string | null
+  text_fr?: string | null
   respondent_note: string | null
   question_type: BankQuestionType
   options: BankOption[]
@@ -23,6 +30,8 @@ export type BankSheetParse = {
   errors: string[]
   warnings: string[]
 }
+
+type ColLang = 'tr' | 'en' | 'fr'
 
 /** Başlık karşılaştırması için sadeleştirme (küçük harf, TR aksanları). */
 function norm(v: unknown): string {
@@ -40,16 +49,41 @@ function norm(v: unknown): string {
 }
 
 /**
- * Seçenek başlığından puan çıkarır.
+ * Başlıktaki dil önekini ayırır.
+ * "FR Seçenek 1 — Düzey 1" → { lang: 'fr', rest: 'secenek 1 — duzey 1' }
+ * Öneksiz → Türkçe.
+ */
+function splitLangHeader(header: string): { lang: ColLang; rest: string } {
+  const h = norm(header)
+  if (h.startsWith('fr ')) return { lang: 'fr', rest: h.slice(3).trim() }
+  if (h.startsWith('en ')) return { lang: 'en', rest: h.slice(3).trim() }
+  return { lang: 'tr', rest: h }
+}
+
+/**
+ * Seçenek başlığından düzey anahtarı.
+ * "secenek 5 — duzey 5" → "level:5"
+ * "secenek 11 — puan disi" → "none"
+ * Eşleşme hücre sırasına değil bu anahtara göre yapılır.
+ */
+function optionLevelKey(restNorm: string): string | null {
+  if (!restNorm.startsWith('secenek')) return null
+  if (restNorm.includes('puan disi') || restNorm.includes('puansiz')) return 'none'
+  const m = restNorm.match(/duzey\s*(\d+)/)
+  if (m) return `level:${m[1]}`
+  const m2 = restNorm.match(/secenek\s*(\d+)/)
+  return m2 ? `level:${m2[1]}` : null
+}
+
+/**
+ * Seçenek başlığından puan çıkarır — yalnız Türkçe başlık için.
  * "Seçenek 5 — Düzey 5" → 5 | "Seçenek 10 — Puan dışı" → null
  */
-function scoreFromHeader(header: string): number | null {
-  const h = norm(header)
-  if (h.includes('puan disi') || h.includes('puansiz')) return null
-  const m = h.match(/duzey\s*(\d+)/)
+function scoreFromHeaderRest(restNorm: string): number | null {
+  if (restNorm.includes('puan disi') || restNorm.includes('puansiz')) return null
+  const m = restNorm.match(/duzey\s*(\d+)/)
   if (m) return Number(m[1])
-  // "Düzey" yazmıyorsa seçenek sırasını puan kabul et: "secenek 3" → 3
-  const m2 = h.match(/secenek\s*(\d+)/)
+  const m2 = restNorm.match(/secenek\s*(\d+)/)
   return m2 ? Number(m2[1]) : null
 }
 
@@ -81,6 +115,11 @@ function guessAudience(sheetName: string): BankAudience {
   return 'genel'
 }
 
+function emptyToNull(v: string): string | null {
+  const t = v.trim()
+  return t ? t : null
+}
+
 /** Bir sayfayı ayrıştırır. Başlık satırı "Soru kodu" içeren ilk satırdır. */
 function parseSheet(ws: XLSX.WorkSheet, sheetName: string): BankSheetParse {
   const rows = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, blankrows: false, defval: null })
@@ -109,27 +148,48 @@ function parseSheet(ws: XLSX.WorkSheet, sheetName: string): BankSheetParse {
   }
 
   const header = (rows[headerIdx] || []).map((c) => String(c ?? ''))
-  const findCol = (...names: string[]) =>
-    header.findIndex((h) => names.some((n) => norm(h) === n || norm(h).startsWith(n)))
+  const split = header.map((h) => splitLangHeader(h))
 
-  const cCode = findCol('soru kodu')
-  const cSub = findCol('alt tema', 'alt konu')
-  // "Soru kodu" da "soru" ile başladığı için önce tam eşleşme aranır, yoksa
-  // kod sütunu dışındaki ilk "soru…" sütunu alınır.
-  const cTextExact = header.findIndex((h) => norm(h) === 'soru')
+  // Türkçe (öneksiz) sütunlar
+  const findTrCol = (...names: string[]) =>
+    split.findIndex((s) => s.lang === 'tr' && names.some((n) => s.rest === n || s.rest.startsWith(n)))
+
+  const cCode = findTrCol('soru kodu')
+  const cSub = findTrCol('alt tema', 'alt konu')
+  const cTextExact = split.findIndex((s) => s.lang === 'tr' && s.rest === 'soru')
   const cText =
-    cTextExact >= 0 ? cTextExact : header.findIndex((h, i) => i !== cCode && norm(h).startsWith('soru'))
-  const cWho = findCol('kim yanitlayacak')
-  const cType = findCol('soru turu', 'soru tipi')
-  const optCols = header
-    .map((h, i) => ({ i, h }))
-    .filter((x) => norm(x.h).startsWith('secenek'))
+    cTextExact >= 0
+      ? cTextExact
+      : split.findIndex((s, i) => s.lang === 'tr' && i !== cCode && s.rest.startsWith('soru'))
+  const cWho = findTrCol('kim yanitlayacak')
+  const cType = findTrCol('soru turu', 'soru tipi')
+
+  const trOptCols = split
+    .map((s, i) => ({ i, key: optionLevelKey(s.rest), score: scoreFromHeaderRest(s.rest) }))
+    .filter((x) => split[x.i].lang === 'tr' && x.key != null) as Array<{
+    i: number
+    key: string
+    score: number | null
+  }>
+
+  // FR/EN metin ve seçenek sütunları (önek atılmış rest üzerinden)
+  const cTextFr = split.findIndex((s) => s.lang === 'fr' && (s.rest === 'soru' || s.rest.startsWith('soru')))
+  const cTextEn = split.findIndex((s) => s.lang === 'en' && (s.rest === 'soru' || s.rest.startsWith('soru')))
+
+  const frOptByKey = new Map<string, number>()
+  const enOptByKey = new Map<string, number>()
+  split.forEach((s, i) => {
+    const key = optionLevelKey(s.rest)
+    if (!key) return
+    if (s.lang === 'fr') frOptByKey.set(key, i)
+    if (s.lang === 'en') enOptByKey.set(key, i)
+  })
 
   if (cText < 0) {
     out.errors.push(`"${sheetName}": "Soru" sütunu bulunamadı, sayfa atlandı.`)
     return out
   }
-  if (!optCols.length) {
+  if (!trOptCols.length) {
     out.errors.push(`"${sheetName}": "Seçenek" sütunu bulunamadı, sayfa atlandı.`)
     return out
   }
@@ -140,10 +200,16 @@ function parseSheet(ws: XLSX.WorkSheet, sheetName: string): BankSheetParse {
     if (!text) continue
 
     const options: BankOption[] = []
-    for (const oc of optCols) {
+    for (const oc of trOptCols) {
       const label = String(row[oc.i] ?? '').trim()
       if (!label) continue
-      options.push({ label, score: scoreFromHeader(oc.h) })
+      const opt: BankOption = { label, score: oc.score }
+      const frIdx = frOptByKey.get(oc.key)
+      const enIdx = enOptByKey.get(oc.key)
+      // Boş dil → null (gösterimde düşme; veride uydurma yok)
+      opt.label_fr = frIdx != null ? emptyToNull(String(row[frIdx] ?? '')) : null
+      opt.label_en = enIdx != null ? emptyToNull(String(row[enIdx] ?? '')) : null
+      options.push(opt)
     }
 
     // Soru türü sütunu yoksa: seçenek varsa seçmeli, yoksa açık uçlu say.
@@ -155,10 +221,15 @@ function parseSheet(ws: XLSX.WorkSheet, sheetName: string): BankSheetParse {
       continue
     }
 
+    const textFr = cTextFr >= 0 ? emptyToNull(String(row[cTextFr] ?? '')) : null
+    const textEn = cTextEn >= 0 ? emptyToNull(String(row[cTextEn] ?? '')) : null
+
     out.questions.push({
       question_code: cCode >= 0 ? String(row[cCode] ?? '').trim() || null : null,
       sub_theme: cSub >= 0 ? String(row[cSub] ?? '').trim() || null : null,
       text_tr: text,
+      text_en: textEn,
+      text_fr: textFr,
       respondent_note: cWho >= 0 ? String(row[cWho] ?? '').trim() || null : null,
       question_type: qType,
       // Açık uçlu soruda seçenek saklanmaz.

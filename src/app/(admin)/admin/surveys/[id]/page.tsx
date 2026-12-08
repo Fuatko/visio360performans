@@ -31,6 +31,8 @@ type QDraft = {
   id?: string
   question_type: SurveyQuestionType
   text: string
+  text_en?: string | null
+  text_fr?: string | null
   optionsText: string // satır satır seçenekler (single/multi/rank)
   /** Havuzdan gelen puanlı seçenekler. Doluysa seçenekler burada düzenlenmez. */
   scoredOptions?: SurveyOption[] | null
@@ -100,6 +102,8 @@ export default function SurveyDetailPage() {
           id: q.id,
           question_type: q.question_type,
           text: q.text || '',
+          text_en: q.text_en ?? null,
+          text_fr: q.text_fr ?? null,
           optionsText: surveyOptionLabels(q.options).join('\n'),
           scoredOptions: hasScoredOptions(q.options) ? readSurveyOptions(q.options) : null,
           scale_min: q.scale_min ?? 1,
@@ -127,7 +131,14 @@ export default function SurveyDetailPage() {
     audience: string
     question_type?: string
     text_tr: string
-    options: Array<{ label: string; score: number | null }>
+    text_en?: string | null
+    text_fr?: string | null
+    options: Array<{
+      label: string
+      score: number | null
+      label_en?: string | null
+      label_fr?: string | null
+    }>
   }
   const [poolOpen, setPoolOpen] = useState(false)
   const [poolRows, setPoolRows] = useState<PoolRow[]>([])
@@ -176,7 +187,10 @@ export default function SurveyDetailPage() {
       return {
         question_type: (isText ? 'text' : 'single') as SurveyQuestionType,
         text: r.text_tr,
+        text_en: r.text_en ?? null,
+        text_fr: r.text_fr ?? null,
         optionsText: isText ? '' : r.options.map((o) => o.label).join('\n'),
+        // label_en / label_fr havuz options'tan olduğu gibi taşınır.
         scoredOptions: isText ? null : r.options,
         scale_min: 1,
         scale_max: 5,
@@ -199,8 +213,10 @@ export default function SurveyDetailPage() {
       const payloadQuestions = questions.map((q, idx) => ({
         question_type: q.question_type,
         text: q.text.trim(),
+        text_en: q.text_en?.trim() || null,
+        text_fr: q.text_fr?.trim() || null,
         // Havuzdan gelen puanlı seçenekler olduğu gibi geri yazılır; metinden
-        // yeniden üretilirse puanlar silinirdi.
+        // yeniden üretilirse puanlar silinirdi. label_en/label_fr korunur.
         options: q.scoredOptions
           ? q.scoredOptions
           : NEEDS_OPTIONS.includes(q.question_type)

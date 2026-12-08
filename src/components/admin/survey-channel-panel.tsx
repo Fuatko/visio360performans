@@ -57,9 +57,11 @@ export default function SurveyChannelPanel({
     () => (typeof window === 'undefined' ? '' : window.location.origin),
     []
   )
+  // Davet dilini query ile taşır: /survey/<slug>?lang=fr&k=<jeton>
   const linkOf = useCallback(
-    (c: Channel) => `${baseUrl}/survey/${slug}?k=${c.token}`,
-    [baseUrl, slug]
+    (c: Channel, linkLang: Lang = lang) =>
+      `${baseUrl}/survey/${slug}?lang=${linkLang}&k=${c.token}`,
+    [baseUrl, slug, lang]
   )
 
   const add = useCallback(async () => {

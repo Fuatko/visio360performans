@@ -176,6 +176,12 @@ export const dict: Dict = {
   surveyRequiredMissing: { tr: 'Lütfen zorunlu (*) soruları yanıtlayın.', en: 'Please answer the required (*) questions.', fr: 'Veuillez répondre aux questions obligatoires (*).' },
   surveySubmitFailed: { tr: 'Gönderim başarısız oldu.', en: 'Submission failed.', fr: 'Échec de l’envoi.' },
   surveyAnonymousNotice: { tr: 'Bu anket anonimdir; kimliğiniz kaydedilmez.', en: 'This survey is anonymous; your identity is not recorded.', fr: 'Ce sondage est anonyme ; votre identité n’est pas enregistrée.' },
+  surveyLangLabel: { tr: 'Dil', en: 'Language', fr: 'Langue' },
+  surveyLangHint: {
+    tr: 'Anket dilini seçin. Seçenek metinleri bu dile göre gösterilir; cevaplar aynı anahtarda toplanır.',
+    en: 'Choose the survey language. Option text follows this language; answers stay under the same key.',
+    fr: 'Choisissez la langue du questionnaire. Les libellés suivent cette langue ; les réponses restent sous la même clé.',
+  },
   surveyYourAnswer: { tr: 'Yanıtınız...', en: 'Your answer...', fr: 'Votre réponse...' },
   surveySubmit: { tr: 'Gönder', en: 'Submit', fr: 'Envoyer' },
   surveyNext: { tr: 'İleri', en: 'Next', fr: 'Suivant' },

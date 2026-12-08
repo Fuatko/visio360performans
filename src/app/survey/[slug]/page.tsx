@@ -5,8 +5,28 @@ import { useParams, useSearchParams } from 'next/navigation'
 import { Card, CardBody, CardHeader, CardTitle, Button, toast, ToastContainer } from '@/components/ui'
 import { Loader2, Check, ChevronUp, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Lang, pickLangText, t } from '@/lib/i18n'
-import { useLang } from '@/components/i18n/language-context'
-import { readSurveyOptions, surveyOptionLabels } from '@/lib/survey-options'
+import {
+  pickOptionLabel,
+  readSurveyOptions,
+  surveyOptionLabels,
+  type SurveyOption,
+  type SurveyOptionLang,
+} from '@/lib/survey-options'
+
+/** Davet linki `?lang=fr|en|tr` — yoksa tarayıcıda saklı dil, yoksa tr. */
+function resolveSurveyLang(search: URLSearchParams | null): Lang {
+  const q = String(search?.get('lang') || '')
+    .trim()
+    .toLowerCase()
+  if (q === 'en' || q === 'fr' || q === 'tr') return q
+  try {
+    const saved = typeof window !== 'undefined' ? window.localStorage.getItem('visio360_prelogin_lang') : null
+    if (saved === 'en' || saved === 'fr' || saved === 'tr') return saved
+  } catch {
+    // yoksay
+  }
+  return 'tr'
+}
 
 type SQuestion = {
   id: string
@@ -35,8 +55,13 @@ type SSurvey = {
 
 // Seçenek biçimi tek yerden okunur (eski düz metin + yeni puanlı biçim).
 // Katılımcıya yalnız etiket gösterilir; puan asla ekranda görünmez.
+// Saklanan değer her zaman kanonik Türkçe `label` — dil yalnız gösterimde.
 function asOptions(raw: unknown): string[] {
   return surveyOptionLabels(raw)
+}
+
+function displayOptionLabel(o: SurveyOption, lang: Lang): string {
+  return pickOptionLabel(o, (lang === 'en' || lang === 'fr' ? lang : 'tr') as SurveyOptionLang)
 }
 
 // --- Taslak koruma -------------------------------------------------------
@@ -113,9 +138,30 @@ export default function SurveyFillPage() {
   const params = useParams()
   const slug = String((params as any)?.slug || '')
   const search = useSearchParams()
-  // Sınıf bazlı link: /survey/<slug>?k=<jeton>. Jeton sunucuda kanala çevrilir.
+  // Sınıf bazlı link: /survey/<slug>?k=<jeton>&lang=fr. Jeton sunucuda kanala çevrilir.
   const channel = String(search?.get('k') || '')
-  const lang = useLang() as Lang
+  const [lang, setLang] = useState<Lang>(() => resolveSurveyLang(search))
+
+  useEffect(() => {
+    setLang(resolveSurveyLang(search))
+  }, [search])
+
+  const switchLang = useCallback(
+    (next: Lang) => {
+      setLang(next)
+      try {
+        window.localStorage.setItem('visio360_prelogin_lang', next)
+      } catch {
+        // yoksay
+      }
+      // URL'deki lang= senkron kalsın (paylaşılan davet linki dilini korur).
+      if (typeof window === 'undefined') return
+      const url = new URL(window.location.href)
+      url.searchParams.set('lang', next)
+      window.history.replaceState({}, '', url.toString())
+    },
+    []
+  )
 
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
@@ -370,10 +416,29 @@ export default function SurveyFillPage() {
     <div className="min-h-screen bg-[var(--background)] py-8 px-4">
       <ToastContainer />
       <div className="max-w-2xl mx-auto space-y-5">
-        <div>
-          <h1 className="text-2xl font-bold text-[var(--foreground)]">{title}</h1>
-          {description && <p className="text-sm text-[var(--muted)] mt-1 whitespace-pre-line">{description}</p>}
-          {survey?.is_anonymous && <p className="text-xs text-[var(--muted)] mt-2">🔒 {t('surveyAnonymousNotice', lang)}</p>}
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-2xl font-bold text-[var(--foreground)]">{title}</h1>
+            {description && <p className="text-sm text-[var(--muted)] mt-1 whitespace-pre-line">{description}</p>}
+            {survey?.is_anonymous && (
+              <p className="text-xs text-[var(--muted)] mt-2">🔒 {t('surveyAnonymousNotice', lang)}</p>
+            )}
+          </div>
+          <div className="shrink-0" title={t('surveyLangHint', lang)}>
+            <label className="sr-only" htmlFor="survey-lang">
+              {t('surveyLangLabel', lang)}
+            </label>
+            <select
+              id="survey-lang"
+              value={lang}
+              onChange={(e) => switchLang(e.target.value as Lang)}
+              className="px-3 py-2 text-sm rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)]"
+            >
+              <option value="tr">Türkçe</option>
+              <option value="fr">Français</option>
+              <option value="en">English</option>
+            </select>
+          </div>
         </div>
 
         {restored && (
@@ -581,7 +646,7 @@ function QuestionInput({
         {main.map((o) => (
           <SingleOptionRow
             key={o.label}
-            label={o.label}
+            label={displayOptionLabel(o, lang)}
             selected={value === o.label}
             onPick={() => onChange(o.label)}
           />
@@ -591,7 +656,7 @@ function QuestionInput({
             {plain.map((o) => (
               <SingleOptionRow
                 key={o.label}
-                label={o.label}
+                label={displayOptionLabel(o, lang)}
                 selected={value === o.label}
                 onPick={() => onChange(o.label)}
               />
@@ -603,14 +668,21 @@ function QuestionInput({
   }
 
   if (q.question_type === 'multi') {
+    const all = readSurveyOptions(q.options)
     const arr: string[] = Array.isArray(value) ? value : []
-    const toggle = (o: string) => onChange(arr.includes(o) ? arr.filter((x) => x !== o) : [...arr, o])
+    const toggle = (canonical: string) =>
+      onChange(arr.includes(canonical) ? arr.filter((x) => x !== canonical) : [...arr, canonical])
     return (
       <div className="space-y-2">
-        {opts.map((o) => (
-          <label key={o} className="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" checked={arr.includes(o)} onChange={() => toggle(o)} className="accent-[var(--brand)]" />
-            <span className="text-sm text-[var(--foreground)]">{o}</span>
+        {all.map((o) => (
+          <label key={o.label} className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={arr.includes(o.label)}
+              onChange={() => toggle(o.label)}
+              className="accent-[var(--brand)]"
+            />
+            <span className="text-sm text-[var(--foreground)]">{displayOptionLabel(o, lang)}</span>
           </label>
         ))}
       </div>
@@ -618,6 +690,8 @@ function QuestionInput({
   }
 
   if (q.question_type === 'rank') {
+    const all = readSurveyOptions(q.options)
+    const byLabel = new Map(all.map((o) => [o.label, o]))
     const arr: string[] = Array.isArray(value) ? value : opts
     const move = (i: number, dir: -1 | 1) => {
       const j = i + dir
@@ -630,20 +704,27 @@ function QuestionInput({
     }
     return (
       <div className="space-y-2">
-        {arr.map((o, i) => (
-          <div key={o} className="flex items-center gap-2 p-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]">
-            <span className="w-6 h-6 rounded-full bg-[var(--brand-soft)] text-[var(--brand)] text-xs flex items-center justify-center font-medium">
-              {i + 1}
-            </span>
-            <span className="text-sm text-[var(--foreground)] flex-1">{o}</span>
-            <button type="button" onClick={() => move(i, -1)} className="p-1 text-[var(--muted)] hover:text-[var(--foreground)]">
-              <ChevronUp className="w-4 h-4" />
-            </button>
-            <button type="button" onClick={() => move(i, 1)} className="p-1 text-[var(--muted)] hover:text-[var(--foreground)]">
-              <ChevronDown className="w-4 h-4" />
-            </button>
-          </div>
-        ))}
+        {arr.map((canonical, i) => {
+          const opt = byLabel.get(canonical)
+          const shown = opt ? displayOptionLabel(opt, lang) : canonical
+          return (
+            <div
+              key={canonical}
+              className="flex items-center gap-2 p-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]"
+            >
+              <span className="w-6 h-6 rounded-full bg-[var(--brand-soft)] text-[var(--brand)] text-xs flex items-center justify-center font-medium">
+                {i + 1}
+              </span>
+              <span className="text-sm text-[var(--foreground)] flex-1">{shown}</span>
+              <button type="button" onClick={() => move(i, -1)} className="p-1 text-[var(--muted)] hover:text-[var(--foreground)]">
+                <ChevronUp className="w-4 h-4" />
+              </button>
+              <button type="button" onClick={() => move(i, 1)} className="p-1 text-[var(--muted)] hover:text-[var(--foreground)]">
+                <ChevronDown className="w-4 h-4" />
+              </button>
+            </div>
+          )
+        })}
       </div>
     )
   }
