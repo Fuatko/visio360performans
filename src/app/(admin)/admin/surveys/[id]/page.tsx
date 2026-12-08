@@ -22,6 +22,7 @@ import {
 import type { SurveyQuestionType } from '@/types/database'
 import type { SurveyAnalytics, QuestionAnalytics } from '@/lib/server/survey-analytics'
 import { SurveyAiPanel } from '@/components/admin/survey-ai-panel'
+import { SurveyIdentityPanel } from '@/components/admin/survey-identity-panel'
 import SurveyChannelPanel from '@/components/admin/survey-channel-panel'
 import { parseSurveyQuestionsWorkbook, downloadSurveyImportTemplate } from '@/lib/survey-questions-import'
 import { readSurveyOptions, surveyOptionLabels, hasScoredOptions, type SurveyOption } from '@/lib/survey-options'
@@ -1183,6 +1184,8 @@ function ResultsTab({ id, lang, responseCount }: { id: string; lang: Lang; respo
           </CardBody>
         </Card>
       )}
+
+      <SurveyIdentityPanel surveyId={id} lang={lang} />
 
       <div className="space-y-4">
         {analytics.questions.map((q) => (

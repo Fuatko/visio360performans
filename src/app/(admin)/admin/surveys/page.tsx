@@ -6,6 +6,7 @@ import { Card, CardHeader, CardBody, CardTitle, Badge, Button, Input, Select, to
 import { useLang } from '@/components/i18n/language-context'
 import { t } from '@/lib/i18n'
 import { useAdminContextStore } from '@/store/admin-context'
+import { SurveyIdentityPanel } from '@/components/admin/survey-identity-panel'
 import { ClipboardCheck, Loader2, Plus, Trash2, RefreshCw, ExternalLink, BarChart3 } from 'lucide-react'
 
 type SurveyRow = {
@@ -31,6 +32,8 @@ export default function SurveysPage() {
 
   const [loading, setLoading] = useState(false)
   const [items, setItems] = useState<SurveyRow[]>([])
+  const [picked, setPicked] = useState<Record<string, boolean>>({})
+  const [combinedIds, setCombinedIds] = useState<string[] | null>(null)
   const [form, setForm] = useState({
     title: '',
     status: 'draft',
@@ -217,6 +220,14 @@ export default function SurveysPage() {
                   key={sv.id}
                   className="flex flex-wrap items-center gap-3 p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]"
                 >
+                  <label className="flex items-center gap-2 shrink-0 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={!!picked[sv.id]}
+                      onChange={(e) => setPicked((p) => ({ ...p, [sv.id]: e.target.checked }))}
+                      className="accent-[var(--brand)]"
+                    />
+                  </label>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-medium text-[var(--foreground)] truncate">{sv.title}</span>
@@ -251,6 +262,33 @@ export default function SurveysPage() {
           )}
         </CardBody>
       </Card>
+
+      {organizationId && items.length > 1 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('surveyCombinedTitle', lang)}</CardTitle>
+          </CardHeader>
+          <CardBody className="space-y-3">
+            <p className="text-sm text-[var(--muted)]">{t('surveyCombinedHint', lang)}</p>
+            <Button
+              onClick={() => {
+                const ids = items.filter((sv) => picked[sv.id]).map((sv) => sv.id)
+                if (ids.length < 2) {
+                  toast(t('surveyCombinedPickFirst', lang), 'error')
+                  return
+                }
+                setCombinedIds(ids)
+              }}
+            >
+              <BarChart3 className="w-4 h-4" />
+              {t('surveyCombinedRun', lang)}
+            </Button>
+            {combinedIds && combinedIds.length >= 2 ? (
+              <SurveyIdentityPanel surveyIds={combinedIds} lang={lang} />
+            ) : null}
+          </CardBody>
+        </Card>
+      )}
     </div>
   )
 }

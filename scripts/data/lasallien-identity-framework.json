@@ -1,0 +1,601 @@
+{
+  "framework": {
+    "key": "lasallien",
+    "version": "2020-roma",
+    "name": {
+      "tr": "Lasalle Eğitim İcraatının Canlılığı İçin Kimlik Ölçütleri",
+      "fr": "Critères d'identité pour la vitalité des œuvres éducatives lasalliennes"
+    },
+    "source": "Hristiyan Okulları Frerleri, Généralice Evi – Roma, 2020",
+    "scale": {
+      "min": 1,
+      "max": 4,
+      "labels": {
+        "1": {
+          "tr": "Sözü geçmiyor"
+        },
+        "2": {
+          "tr": "Erken gelişme aşaması"
+        },
+        "3": {
+          "tr": "Pekişmekte"
+        },
+        "4": {
+          "tr": "Güçlü bir yanımız"
+        }
+      }
+    },
+    "dimensions": [
+      {
+        "id": "A",
+        "name": {
+          "tr": "İhtiyaçları Karşılamak"
+        },
+        "criteria": [
+          {
+            "id": "A1",
+            "name": {
+              "tr": "Çocuklara, gençlere ve yetişkinlere, özellikle de en hassas olanlara ihtimam"
+            },
+            "desc": {
+              "tr": "Lasalyen eğitim, hizmetinde olduğu kişilerin ekonomik, ailevi, duygusal, sosyal, zihinsel ve manevi ihtiyaçlarına yaratıcı bir şekilde karşılık verir."
+            }
+          },
+          {
+            "id": "A2",
+            "name": {
+              "tr": "Bütünsel eğitim"
+            },
+            "desc": {
+              "tr": "Bütünsel bir eğitim, kişinin tüm boyutlarının, başkalarıyla ilişkilerin ve büyüme olanaklarının gelişmesini kolaylaştırır."
+            }
+          },
+          {
+            "id": "A3",
+            "name": {
+              "tr": "Adil bir vatandaşlığın teşviki"
+            },
+            "desc": {
+              "tr": "Eğitim camiası; yoksulluğun ve sosyal adaletsizliğin kökenleriyle, çocuk haklarının vurgulanışı, sosyal adalet, insani haysiyet ve dayanışma yoluyla mücadele etmek amacıyla farkındalığı teşvik eder."
+            }
+          }
+        ]
+      },
+      {
+        "id": "B",
+        "name": {
+          "tr": "Eğitim Camiası"
+        },
+        "criteria": [
+          {
+            "id": "B1",
+            "name": {
+              "tr": "Kişiler arasında kardeşçe ilişkiler"
+            },
+            "desc": {
+              "tr": "Lasalyen bir eğitim camiası ihtiyat, adalet, ululuk ve ölçülülük gibi bireyleri yükselten değerlere göre yaşamak için çabalar. Camianın her mensubu, fikirlerini saklamadan kendini ifade etmek için çabalar."
+            }
+          },
+          {
+            "id": "B2",
+            "name": {
+              "tr": "Hayat amacı öğretmek olan eğitmenler"
+            },
+            "desc": {
+              "tr": "Lasalyen eğitmen, kabiliyetlerinin elverdiği ölçüde görevini yerine getirir; iş birliği yapmayı bilir, öğrencilerini tanır ve onlara kendini tanıtır."
+            }
+          },
+          {
+            "id": "B3",
+            "name": {
+              "tr": "Birliği deneyimleme"
+            },
+            "desc": {
+              "tr": "Lasalyen eğitmenler, eğitim icraatını bir vazife gibi, diğer tüm eğitmenlerle birlikte gerçekleştirir."
+            }
+          }
+        ]
+      },
+      {
+        "id": "C",
+        "name": {
+          "tr": "Destek"
+        },
+        "criteria": [
+          {
+            "id": "C1",
+            "name": {
+              "tr": "Kendi eğitimlerine yön veren öğrencilerin aktif katılımı"
+            },
+            "desc": {
+              "tr": "Lasalyen okul, sunduğu eğitim güzergâhı boyunca öğrencilerinin aktif katılımını teşvik eder. Teklif edilen tüm etkinlikler öğreticidir ve öğrencilerin yaşına ve yerel koşullara uygundur."
+            }
+          },
+          {
+            "id": "C2",
+            "name": {
+              "tr": "Öz gelişime ulaştırmak için aracılık"
+            },
+            "desc": {
+              "tr": "Lasalyen eğitmenler öğrencileri için birer aracıdır; öğrencilerinin maneviyatını, kişisel, mesleki ve sosyal hayatlarında yararlı becerilerini geliştirmelerini kolaylaştırmaya çabalarlar."
+            }
+          },
+          {
+            "id": "C3",
+            "name": {
+              "tr": "Hizmet etme anlayışını teşvik"
+            },
+            "desc": {
+              "tr": "Lasalyen eğitim, öğrencilere hayatın aşkın anlamını keşfetmelerini sağlayan dayanışmanın zenginliğini gösteren hizmet etme anlayışına öncelik tanır."
+            }
+          },
+          {
+            "id": "C4",
+            "name": {
+              "tr": "Spesifik ihtiyaçlara göre tasarlanmış programlar ve stratejiler"
+            },
+            "desc": {
+              "tr": "Lasalyen eğitim, özel program ve stratejiler aracılığıyla tüm öğrenenlerine, özellikle de becerilerini geliştirmekte en çok zorlananlara hizmet eder."
+            }
+          },
+          {
+            "id": "C5",
+            "name": {
+              "tr": "Hayat amacı kültürü"
+            },
+            "desc": {
+              "tr": "Eğitim merkezi, her bir öğrencinin daha iyi bir dünyanın inşasında kendi rolünü ve hayat amacını keşfetmesini sağlayan bir ortam tesis eder."
+            }
+          }
+        ]
+      },
+      {
+        "id": "D",
+        "name": {
+          "tr": "Tarihi Kökenler"
+        },
+        "criteria": [
+          {
+            "id": "D1",
+            "name": {
+              "tr": "Aziz Jean-Baptiste de La Salle'in hayatı ve eseri etrafında"
+            },
+            "desc": {
+              "tr": "Lasalle eğitim merkezlerinde SJBS'in hayatı, çalışmaları ve maneviyatı hatırlatılır; belli simgeler lasalyen ülkülerini hatırlatır."
+            },
+            "applicable": false,
+            "not_applicable_reason": {
+              "tr": "Türkiye'deki uygulamada bu ölçüt geçerli değildir. Çerçeve belgesi, ölçütlerin yerel koşullara göre uyarlanmasına açıkça izin verir."
+            }
+          },
+          {
+            "id": "D2",
+            "name": {
+              "tr": "Yoksullara eğitim hizmetinin teşviki"
+            },
+            "desc": {
+              "tr": "Eğitim camiası, eğitim hizmetini maddi açıdan erişilebilir kılmaya yarayan politikalar, programlar ve/veya stratejiler tasarlar."
+            }
+          },
+          {
+            "id": "D3",
+            "name": {
+              "tr": "Öngörü kültürü"
+            },
+            "desc": {
+              "tr": "Öngörü kültürü; öğrencileri tanımayı, lasalyen teyakkuzu, tüm eğitim etkinliklerini planlamayı ve özenle düzenlemeyi gerektirir."
+            }
+          },
+          {
+            "id": "D4",
+            "name": {
+              "tr": "Yenilikçilik ve dönüştürme kültürü"
+            },
+            "desc": {
+              "tr": "Yenilikçi bir kültür, mevcut eğitimsel ve sosyal ihtiyaçları tespit edip yaratıcılık ve katılım yoluyla onları tatmin edici yaşam koşullarına dönüştürür."
+            }
+          }
+        ]
+      },
+      {
+        "id": "E",
+        "name": {
+          "tr": "Yüksek Nitelik Kültürü"
+        },
+        "criteria": [
+          {
+            "id": "E1",
+            "name": {
+              "tr": "Mesleki eğitim"
+            },
+            "desc": {
+              "tr": "Lasalyen eğitim merkezi; kişisel gelişim, profesyonel hayat, sağlıklı ortak yaşam ve bilgilerin gündelik hayatta uygulanışı için becerilerin, bilgilerin ve davranışların gelişimini kolaylaştırır."
+            }
+          },
+          {
+            "id": "E2",
+            "name": {
+              "tr": "Mahir eğitmenler"
+            },
+            "desc": {
+              "tr": "Mahir bir lasalyen eğitmen, maharet alanına hâkimdir; bilgilerini gereken saygı ve destek olma kabiliyetiyle aktarmanın yanı sıra idari gereklilikleri tamamlamayı da bilir."
+            }
+          },
+          {
+            "id": "E3",
+            "name": {
+              "tr": "Değerlendirme kültürü"
+            },
+            "desc": {
+              "tr": "Değerlendirme kültürü; iyi yanları tespit edip iyileştirilebilenleri pekiştirmek üzere faaliyeti, prosedürleri ve sonuçları düzenli biçimde incelemeyi gerektirir."
+            }
+          },
+          {
+            "id": "E4",
+            "name": {
+              "tr": "Güncel, yerinde öğreticilik"
+            },
+            "desc": {
+              "tr": "Güncel ve yerinde bir öğreticilik, öğrencilerin öğrenme deneyimini vurgulayıp eğitim hedeflerine ulaşılmasını kolaylaştırır; katılımı ve anlamlı bilgilerin edinilmesini sağlar."
+            }
+          },
+          {
+            "id": "E5",
+            "name": {
+              "tr": "Eğitim ve gelişim güzergâhları"
+            },
+            "desc": {
+              "tr": "Lasalyen eğitim, özellikle pedagoji ve lasalyenlik alanlarında eğitmenlerin mesleki eğitimine ve gelişimine öncelik tanır."
+            }
+          }
+        ]
+      },
+      {
+        "id": "F",
+        "name": {
+          "tr": "Stratejik Yönetim"
+        },
+        "criteria": [
+          {
+            "id": "F1",
+            "name": {
+              "tr": "Gelişim planları"
+            },
+            "desc": {
+              "tr": "Gelişim planları, eğitim çabasının yönü ve arzulanan hedeflere varma yolu gösterilerek katılımcı biçimde tasarlanır."
+            }
+          },
+          {
+            "id": "F2",
+            "name": {
+              "tr": "İlişkiler"
+            },
+            "desc": {
+              "tr": "Lasalle kurumları sivil toplumun çeşitli yapılarıyla, özellikle diğer Lasalle icraatıyla iş birliği geliştirir."
+            }
+          },
+          {
+            "id": "F3",
+            "name": {
+              "tr": "Lasalyen üsluba uygun bir önderlik"
+            },
+            "desc": {
+              "tr": "Lasalle kurumlarının müdürlerinin sergiledikleri önderlik, öğrencilere ve eğitmenlere güven verir."
+            }
+          },
+          {
+            "id": "F4",
+            "name": {
+              "tr": "Güncel politikalar ve yönetmelikler"
+            },
+            "desc": {
+              "tr": "Politikalar ve yönetmelikler; yürütülen faaliyetin düzenliliğini, adaleti ve çocuk haklarına saygı gösterilmesinin yanı sıra güvenli ve kardeşçe bir ortam sağlar."
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "question_map": {
+    "E1-1.1": [
+      "C1",
+      "E4"
+    ],
+    "E1-1.2": [
+      "E4",
+      "C1"
+    ],
+    "E1-1.3": [
+      "A2",
+      "C1"
+    ],
+    "E1-1.4": [
+      "C5",
+      "F2"
+    ],
+    "E1-1.5": [
+      "D4",
+      "E4"
+    ],
+    "E1-2.1": [
+      "E4",
+      "D3"
+    ],
+    "E1-2.2": [
+      "A2",
+      "A3"
+    ],
+    "E1-2.3": [
+      "E1"
+    ],
+    "E1-2.4": [
+      "A3",
+      "E4"
+    ],
+    "E1-2.5": [
+      "A2",
+      "A3"
+    ],
+    "E1-3.1": [
+      "C4",
+      "E2"
+    ],
+    "E1-3.2": [
+      "C2"
+    ],
+    "E1-3.3": [
+      "E1"
+    ],
+    "E1-3.4": [
+      "A2",
+      "C1"
+    ],
+    "E1-4.1": [
+      "E4"
+    ],
+    "E1-4.2": [
+      "B3",
+      "E4"
+    ],
+    "E1-5.1": [
+      "E5"
+    ],
+    "E1-5.2": [
+      "E5",
+      "D4"
+    ],
+    "E1-5.3": [
+      "E5",
+      "B3"
+    ],
+    "E1-5.4": [
+      "E3",
+      "C2"
+    ],
+    "E2-1": [
+      "B1"
+    ],
+    "E2-2": [
+      "A2"
+    ],
+    "E2-3": [
+      "B3"
+    ],
+    "E2-4": [
+      "B3"
+    ],
+    "E2-5": [
+      "F4"
+    ],
+    "E2-6": [
+      "A2"
+    ],
+    "E2-7": [
+      "F1",
+      "E3"
+    ],
+    "E2-8": [
+      "B1"
+    ],
+    "E2-9": [
+      "E3"
+    ],
+    "E2-10": [
+      "C2",
+      "B2"
+    ],
+    "E2-11": [
+      "A3"
+    ],
+    "E2-12": [
+      "A1"
+    ],
+    "E2-13": [
+      "E5",
+      "B3"
+    ],
+    "E2-14": [
+      "F2"
+    ],
+    "E3-1": [
+      "B1",
+      "A2"
+    ],
+    "E3-2": [
+      "B1",
+      "F2"
+    ],
+    "E3-3": [
+      "A3",
+      "F2"
+    ],
+    "E3-4": [
+      "A3",
+      "A2"
+    ],
+    "E3-5": [
+      "E1",
+      "C5"
+    ],
+    "E3-6": [
+      "F2",
+      "A2"
+    ],
+    "E3-7": [
+      "E4",
+      "D4"
+    ],
+    "E3-8": [
+      "E5"
+    ],
+    "E3-9": [
+      "A2",
+      "C4"
+    ],
+    "E3-10": [
+      "B1"
+    ],
+    "E3-11": [
+      "B1",
+      "F3"
+    ],
+    "E3-12": [
+      "C1",
+      "F3"
+    ],
+    "E3-13": [
+      "A1",
+      "C4"
+    ],
+    "E4-1": [
+      "F4",
+      "A3"
+    ],
+    "E4-2": [
+      "E3",
+      "F4"
+    ],
+    "E4-3": [
+      "C4",
+      "B3",
+      "E2"
+    ],
+    "E4-5": [
+      "C4",
+      "E5"
+    ],
+    "E4-6": [
+      "A1",
+      "B2"
+    ],
+    "E4-7": [
+      "F4"
+    ],
+    "E4-8": [
+      "F1",
+      "B1"
+    ],
+    "E4-9": [
+      "B3",
+      "F2"
+    ],
+    "E4-10": [
+      "C1",
+      "F2"
+    ],
+    "E4-11": [
+      "F4",
+      "B1"
+    ],
+    "E4-12": [
+      "C1"
+    ],
+    "E4-13": [
+      "F2",
+      "D4"
+    ],
+    "E4-14": [
+      "F2"
+    ],
+    "E4-15": [
+      "F4",
+      "E3"
+    ],
+    "E4-16": [
+      "B1",
+      "F4"
+    ],
+    "E4-17": [
+      "B1",
+      "A3"
+    ],
+    "E5-1": [
+      "C1"
+    ],
+    "E5-2": [
+      "C1"
+    ],
+    "E5-3": [
+      "B2",
+      "C5"
+    ],
+    "E5-4": [
+      "C1",
+      "F4"
+    ],
+    "E5-5": [
+      "F2",
+      "A3"
+    ],
+    "E5-6": [
+      "C1",
+      "B1"
+    ],
+    "E5-7": [
+      "E1",
+      "E4"
+    ],
+    "E5-8": [
+      "E3",
+      "C2"
+    ],
+    "E5-9": [
+      "C2",
+      "E4"
+    ],
+    "E5-10": [
+      "C3"
+    ],
+    "E5-11": [
+      "C3",
+      "D2"
+    ],
+    "E5-12": [
+      "A3",
+      "C3"
+    ],
+    "E5-13": [
+      "D4",
+      "E1"
+    ],
+    "E5-14": [
+      "E1",
+      "C5"
+    ],
+    "E5-15": [
+      "E1",
+      "C5"
+    ],
+    "E5-16": [
+      "F2",
+      "B3"
+    ],
+    "E5-17": [
+      "D4",
+      "C5"
+    ],
+    "E5-18": [
+      "C5"
+    ]
+  }
+}

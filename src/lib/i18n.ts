@@ -260,6 +260,98 @@ export const dict: Dict = {
   surveyAiSentiment: { tr: 'Duygu Analizi', en: 'Sentiment Analysis', fr: 'Analyse de sentiment' },
   surveyAiRecommendations: { tr: 'Öneriler ve Aksiyonlar', en: 'Recommendations & Actions', fr: 'Recommandations et actions' },
   surveyAiKeyFindings: { tr: 'Ana Bulgular', en: 'Key Findings', fr: 'Principaux constats' },
+  surveyIdentityTitle: {
+    tr: 'Kimlik Çerçevesi Okuması',
+    en: 'Identity Framework Reading',
+    fr: 'Lecture du cadre d’identité',
+  },
+  surveyIdentityPerceptionNote: {
+    tr: 'Algı puanı topluluğun anket algısıdır; kanıta dayalı öz-değerlendirme değildir. İkisi ayrı tutulur.',
+    en: 'Perception score is community survey perception, not evidence-based self-assessment. Keep them separate.',
+    fr: 'Le score de perception est l’avis de la communauté, pas l’auto-évaluation fondée sur des preuves. Les deux restent séparés.',
+  },
+  surveyIdentityPerception: { tr: 'Algı', en: 'Perception', fr: 'Perception' },
+  surveyIdentitySelfAssessment: {
+    tr: 'Öz-değerlendirme',
+    en: 'Self-assessment',
+    fr: 'Auto-évaluation',
+  },
+  surveyIdentityUncovered: {
+    tr: 'Anket bu ölçütü ölçmüyor',
+    en: 'Survey does not cover this criterion',
+    fr: 'L’enquête ne couvre pas ce critère',
+  },
+  surveyIdentityUncoveredList: {
+    tr: 'Kapsanmayan ölçütler',
+    en: 'Uncovered criteria',
+    fr: 'Critères non couverts',
+  },
+  surveyIdentityChannelNote: {
+    tr: 'Kanal kırılımı (5 altı açılmaz)',
+    en: 'Channel breakdown (under 5 stays closed)',
+    fr: 'Répartition par canal (moins de 5 reste fermé)',
+  },
+  surveyIdentityChannelOpen: { tr: 'Açık', en: 'Open', fr: 'Ouvert' },
+  surveyIdentitySwotTitle: {
+    tr: 'Çerçeve diliyle SWOT',
+    en: 'Framework-language SWOT',
+    fr: 'SWOT dans le langage du cadre',
+  },
+  surveyIdentityReinforce: {
+    tr: 'Pekiştirilmesi önerilen ölçütler',
+    en: 'Criteria recommended for reinforcement',
+    fr: 'Critères à renforcer',
+  },
+  surveyIdentityAiRun: {
+    tr: 'Çerçeve AI Okuması',
+    en: 'Framework AI Reading',
+    fr: 'Lecture IA du cadre',
+  },
+  surveyIdentityAiRerun: {
+    tr: 'Çerçeve okumasını yenile',
+    en: 'Refresh framework reading',
+    fr: 'Actualiser la lecture du cadre',
+  },
+  surveyIdentityAiRunning: {
+    tr: 'Çerçeve okuması hazırlanıyor…',
+    en: 'Preparing framework reading…',
+    fr: 'Préparation de la lecture du cadre…',
+  },
+  surveyIdentityAiDone: {
+    tr: 'Çerçeve okuması tamamlandı',
+    en: 'Framework reading complete',
+    fr: 'Lecture du cadre terminée',
+  },
+  surveyIdentityAiFailed: {
+    tr: 'Çerçeve AI okuması başarısız',
+    en: 'Framework AI reading failed',
+    fr: 'Échec de la lecture IA du cadre',
+  },
+  surveyIdentityFailed: {
+    tr: 'Kimlik çerçevesi yüklenemedi',
+    en: 'Could not load identity framework',
+    fr: 'Impossible de charger le cadre d’identité',
+  },
+  surveyCombinedTitle: {
+    tr: 'Birleşik anket analizi',
+    en: 'Combined survey analysis',
+    fr: 'Analyse combinée des enquêtes',
+  },
+  surveyCombinedHint: {
+    tr: 'Aynı kurumdan birden fazla anket seçin; soru koduna göre birleştirilir.',
+    en: 'Select multiple surveys from the same organization; they are merged by question code.',
+    fr: 'Sélectionnez plusieurs enquêtes de la même organisation ; fusion par code de question.',
+  },
+  surveyCombinedRun: {
+    tr: 'Birleşik analizi göster',
+    en: 'Show combined analysis',
+    fr: 'Afficher l’analyse combinée',
+  },
+  surveyCombinedPickFirst: {
+    tr: 'En az iki anket seçin',
+    en: 'Select at least two surveys',
+    fr: 'Sélectionnez au moins deux enquêtes',
+  },
   swotStrengths: { tr: 'Güçlü Yönler', en: 'Strengths', fr: 'Forces' },
   swotWeaknesses: { tr: 'Zayıf Yönler', en: 'Weaknesses', fr: 'Faiblesses' },
   swotOpportunities: { tr: 'Fırsatlar', en: 'Opportunities', fr: 'Opportunités' },
