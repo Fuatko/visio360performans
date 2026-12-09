@@ -93,28 +93,18 @@ export function SurveyIdentityPanel({
       }
       setLoading(true)
       try {
-        // Tek anket: identity-analyze GET; çoklu: combined analytics
-        if (ids.length === 1) {
-          const resp = await fetch(
-            `/api/admin/surveys/identity-analyze?survey_id=${encodeURIComponent(ids[0])}`
-          )
-          const payload = (await resp.json().catch(() => ({}))) as any
-          if (!alive) return
-          if (!resp.ok || !payload?.success) throw new Error(payload?.error || t('surveyIdentityFailed', lang))
-          setConfigured(!!payload.configured)
-          setRollup(payload.rollup || null)
-          setReport(payload.cached?.report || null)
-        } else {
-          const resp = await fetch(
-            `/api/admin/surveys/analytics/combined?ids=${encodeURIComponent(ids.join(','))}`
-          )
-          const payload = (await resp.json().catch(() => ({}))) as any
-          if (!alive) return
-          if (!resp.ok || !payload?.success) throw new Error(payload?.error || t('surveyIdentityFailed', lang))
-          setConfigured(!!payload.identity)
-          setRollup(payload.identity || null)
-          setReport(null)
-        }
+        // Tek + birleşik: identity-analyze GET (önbellek + roll-up)
+        const qs =
+          ids.length === 1
+            ? `survey_id=${encodeURIComponent(ids[0])}`
+            : `ids=${encodeURIComponent(ids.join(','))}`
+        const resp = await fetch(`/api/admin/surveys/identity-analyze?${qs}`)
+        const payload = (await resp.json().catch(() => ({}))) as any
+        if (!alive) return
+        if (!resp.ok || !payload?.success) throw new Error(payload?.error || t('surveyIdentityFailed', lang))
+        setConfigured(!!payload.configured)
+        setRollup(payload.rollup || null)
+        setReport(payload.cached?.report || null)
       } catch (e: any) {
         if (alive) toast(e?.message || t('surveyIdentityFailed', lang), 'error')
         setConfigured(false)
@@ -134,7 +124,7 @@ export function SurveyIdentityPanel({
       const body =
         ids.length === 1
           ? { survey_id: ids[0], lang, refresh: !!report }
-          : { survey_ids: ids, lang, refresh: true }
+          : { survey_ids: ids, lang, refresh: !!report }
       const resp = await fetch('/api/admin/surveys/identity-analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

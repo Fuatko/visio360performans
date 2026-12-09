@@ -76,7 +76,7 @@ function isOpen(survey: any): boolean {
 // ---------------------------------------------------------------------------
 export async function GET(req: NextRequest, ctx: { params: Promise<{ slug: string }> }) {
   const { slug } = await ctx.params
-  const rl = await rateLimitByIp(req, 'survey:load', 120, 60 * 1000)
+  const rl = await rateLimitByIp(req, 'survey:load', 1200, 60 * 1000)
   if (rl.blocked) return NextResponse.json({ success: false, error: 'Çok fazla istek yapıldı' }, { status: 429, headers: rl.headers })
 
   const supabase = getSupabaseAdmin()
@@ -143,7 +143,7 @@ type AnswerInput = { question_id?: string; value_num?: unknown; value_text?: unk
 // ---------------------------------------------------------------------------
 export async function POST(req: NextRequest, ctx: { params: Promise<{ slug: string }> }) {
   const { slug } = await ctx.params
-  const rl = await rateLimitByIp(req, 'survey:submit', 20, 60 * 1000)
+  const rl = await rateLimitByIp(req, 'survey:submit', 300, 60 * 1000)
   if (rl.blocked) return NextResponse.json({ success: false, error: 'Çok fazla istek yapıldı' }, { status: 429, headers: rl.headers })
 
   const supabase = getSupabaseAdmin()

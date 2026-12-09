@@ -6,6 +6,7 @@ import { Card, CardHeader, CardBody, CardTitle, Badge, Button, Input, Select, to
 import { useLang } from '@/components/i18n/language-context'
 import { t } from '@/lib/i18n'
 import { useAdminContextStore } from '@/store/admin-context'
+import { SurveyAiPanel } from '@/components/admin/survey-ai-panel'
 import { SurveyIdentityPanel } from '@/components/admin/survey-identity-panel'
 import { ClipboardCheck, Loader2, Plus, Trash2, RefreshCw, ExternalLink, BarChart3 } from 'lucide-react'
 
@@ -284,7 +285,16 @@ export default function SurveysPage() {
               {t('surveyCombinedRun', lang)}
             </Button>
             {combinedIds && combinedIds.length >= 2 ? (
-              <SurveyIdentityPanel surveyIds={combinedIds} lang={lang} />
+              <div className="space-y-6 pt-2">
+                <SurveyAiPanel
+                  surveyIds={combinedIds}
+                  lang={lang}
+                  responseCount={items
+                    .filter((sv) => combinedIds.includes(sv.id))
+                    .reduce((n, sv) => n + (Number(sv.response_count) || 0), 0)}
+                />
+                <SurveyIdentityPanel surveyIds={combinedIds} lang={lang} />
+              </div>
             ) : null}
           </CardBody>
         </Card>

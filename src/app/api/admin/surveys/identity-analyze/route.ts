@@ -17,6 +17,14 @@ import { isPgEnabled } from '@/lib/db'
 import { pgRead, pgReadOne } from '@/lib/server/pg-read'
 import { withActor } from '@/lib/server/secure-query'
 import { buildActor } from '@/lib/server/admin-db'
+import {
+  combinedAnchorId,
+  normalizeSurveyIds,
+  payloadIsSingleSurvey,
+  payloadMatchesCombinedIds,
+  stripCombinedIdsMeta,
+  withCombinedIdsMeta,
+} from '@/lib/server/survey-ai-combined-cache'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -43,23 +51,42 @@ type Body = {
   refresh?: boolean
 }
 
-async function loadIdentityCache(supabase: any, surveyId: string) {
-  const { data: cached } = isPgEnabled()
-    ? await pgReadOne(
+async function loadIdentityCache(supabase: any, ids: string[]) {
+  const normalized = normalizeSurveyIds(ids)
+  const anchor = combinedAnchorId(normalized)
+  if (!anchor) return null
+  const combined = normalized.length > 1
+
+  if (isPgEnabled()) {
+    if (combined) {
+      const { data: rows } = await pgRead(
         `select payload, model, response_count, created_at from survey_ai_analyses
            where survey_id = $1 and kind = 'identity'
-           order by created_at desc limit 1`,
-        [surveyId]
+           order by created_at desc limit 30`,
+        [anchor]
       )
-    : await supabase
-        .from('survey_ai_analyses')
-        .select('payload, model, response_count, created_at')
-        .eq('survey_id', surveyId)
-        .eq('kind', 'identity')
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
-  return cached
+      return (rows || []).find((r: any) => payloadMatchesCombinedIds(r.payload, normalized)) || null
+    }
+    const { data } = await pgReadOne(
+      `select payload, model, response_count, created_at from survey_ai_analyses
+         where survey_id = $1 and kind = 'identity'
+           and not (payload ? '__combined_ids')
+         order by created_at desc limit 1`,
+      [anchor]
+    )
+    return data
+  }
+
+  const { data: rows } = await supabase
+    .from('survey_ai_analyses')
+    .select('payload, model, response_count, created_at')
+    .eq('survey_id', anchor)
+    .eq('kind', 'identity')
+    .order('created_at', { ascending: false })
+    .limit(30)
+  const list = (rows || []) as any[]
+  if (combined) return list.find((r) => payloadMatchesCombinedIds(r.payload, normalized)) || null
+  return list.find((r) => payloadIsSingleSurvey(r.payload)) || null
 }
 
 async function authorizeSurvey(supabase: any, surveyId: string, s: any) {
@@ -131,7 +158,7 @@ async function loadSurveyBundle(supabase: any, surveyId: string) {
   return { questions: questions || [], responses: responses || [], answers }
 }
 
-// GET: önbellek + roll-up (AI yok)
+// GET: önbellek + roll-up (AI yok) — tek veya birleşik (?ids=a,b veya ?survey_id=)
 export async function GET(req: NextRequest) {
   const s = sessionFromReq(req)
   if (!s || (s.role !== 'super_admin' && s.role !== 'org_admin')) {
@@ -141,62 +168,101 @@ export async function GET(req: NextRequest) {
   if (!supabase) return NextResponse.json({ success: false, error: 'Yapılandırma eksik' }, { status: 503 })
 
   const url = new URL(req.url)
-  const surveyId = String(url.searchParams.get('survey_id') || '').trim()
-  if (!surveyId) return NextResponse.json({ success: false, error: 'survey_id gerekli' }, { status: 400 })
+  const ids = normalizeSurveyIds([
+    ...String(url.searchParams.get('ids') || '')
+      .split(',')
+      .map((x) => x.trim()),
+    String(url.searchParams.get('survey_id') || '').trim(),
+  ])
+  if (!ids.length) return NextResponse.json({ success: false, error: 'survey_id gerekli' }, { status: 400 })
 
-  const guard = await authorizeSurvey(supabase, surveyId, s)
-  if (!guard.ok) return guard.res
-  const orgId = String((guard.survey as any).organization_id || '')
+  const surveys: Array<{ id: string; organization_id: string; title: string }> = []
+  for (const id of ids) {
+    const guard = await authorizeSurvey(supabase, id, s)
+    if (!guard.ok) return guard.res
+    surveys.push(guard.survey as any)
+  }
+  const orgIds = Array.from(new Set(surveys.map((sv) => String(sv.organization_id))))
+  if (orgIds.length !== 1) {
+    return NextResponse.json({ success: false, error: 'Anketler aynı kuruma ait olmalı' }, { status: 400 })
+  }
+  const orgId = orgIds[0]
   const settings = await loadOrgSettings(supabase, orgId)
   const config = readIdentityConfig(settings)
   if (!config) {
     return NextResponse.json({ success: true, configured: false, rollup: null, cached: null })
   }
 
-  const bundle = await loadSurveyBundle(supabase, surveyId)
-  const analytics = computeSurveyAnalytics(bundle.questions as any, bundle.responses as any, bundle.answers)
-  // Kanal eşiği — analytics.channels yoksa boş; identity rollup CHANNEL_MIN'i korur
-  if (isPgEnabled()) {
-    try {
-      const { data: channels } = await pgRead<any>(
-        'select id, label, group_label, expected_count from survey_channels where survey_id = $1 order by label asc',
-        [surveyId]
-      )
-      if (channels?.length) {
-        const respByChannel = new Map<string, number>()
-        for (const r of bundle.responses) {
-          const cid = r.channel_id ? String(r.channel_id) : ''
-          if (!cid) continue
-          respByChannel.set(cid, (respByChannel.get(cid) || 0) + 1)
-        }
-        analytics.channels = channels.map((c: any) => {
-          const n = respByChannel.get(String(c.id)) || 0
-          const suppressed = n > 0 && n < CHANNEL_MIN
-          return {
-            id: String(c.id),
-            label: String(c.label),
-            group_label: c.group_label ? String(c.group_label) : null,
-            responses: n,
-            expected_count: Number(c.expected_count) || null,
-            participationPct: null,
-            average: null,
-            suppressed,
+  let analytics
+  let questionCodeById: Record<string, string> = {}
+
+  if (ids.length === 1) {
+    const surveyId = ids[0]
+    const bundle = await loadSurveyBundle(supabase, surveyId)
+    analytics = computeSurveyAnalytics(bundle.questions as any, bundle.responses as any, bundle.answers)
+    if (isPgEnabled()) {
+      try {
+        const { data: channels } = await pgRead<any>(
+          'select id, label, group_label, expected_count from survey_channels where survey_id = $1 order by label asc',
+          [surveyId]
+        )
+        if (channels?.length) {
+          const respByChannel = new Map<string, number>()
+          for (const r of bundle.responses) {
+            const cid = r.channel_id ? String(r.channel_id) : ''
+            if (!cid) continue
+            respByChannel.set(cid, (respByChannel.get(cid) || 0) + 1)
           }
-        })
+          analytics.channels = channels.map((c: any) => {
+            const n = respByChannel.get(String(c.id)) || 0
+            const suppressed = n > 0 && n < CHANNEL_MIN
+            return {
+              id: String(c.id),
+              label: String(c.label),
+              group_label: c.group_label ? String(c.group_label) : null,
+              responses: n,
+              expected_count: Number(c.expected_count) || null,
+              participationPct: null,
+              average: null,
+              suppressed,
+            }
+          })
+        }
+      } catch {
+        /* kanal yoksa devam */
       }
-    } catch {
-      /* kanal yoksa devam */
     }
+    questionCodeById = await resolveQuestionCodesByText({
+      organizationId: orgId,
+      questions: (bundle.questions as any[]).map((q) => ({ id: String(q.id), text: String(q.text || '') })),
+      supabase,
+    })
+  } else {
+    const { combineSurveyAnalytics } = await import('@/lib/server/survey-combine')
+    const inputs = []
+    for (const sv of surveys) {
+      const bundle = await loadSurveyBundle(supabase, sv.id)
+      const codes = await resolveQuestionCodesByText({
+        organizationId: orgId,
+        questions: (bundle.questions as any[]).map((q) => ({ id: String(q.id), text: String(q.text || '') })),
+        supabase,
+      })
+      inputs.push({
+        surveyId: sv.id,
+        title: sv.title,
+        questions: bundle.questions as any,
+        responses: bundle.responses as any,
+        answers: bundle.answers,
+        questionCodeById: codes,
+      })
+    }
+    const combined = combineSurveyAnalytics(inputs)
+    analytics = combined.analytics
+    questionCodeById = combined.questionCodeById
   }
 
-  const questionCodeById = await resolveQuestionCodesByText({
-    organizationId: orgId,
-    questions: (bundle.questions as any[]).map((q) => ({ id: String(q.id), text: String(q.text || '') })),
-    supabase,
-  })
   const rollup = computeIdentityRollup(analytics, config, questionCodeById)
-
-  const cached = await loadIdentityCache(supabase, surveyId)
+  const cached = await loadIdentityCache(supabase, ids)
 
   return NextResponse.json({
     success: true,
@@ -205,7 +271,7 @@ export async function GET(req: NextRequest) {
     from_cache: !!cached,
     cached: cached
       ? {
-          report: (cached as any).payload,
+          report: stripCombinedIdsMeta((cached as any).payload),
           model: (cached as any).model,
           response_count: (cached as any).response_count,
           created_at: (cached as any).created_at,
@@ -231,16 +297,10 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as Body
   const lang = (['tr', 'en', 'fr'].includes(String(body.lang)) ? body.lang : 'tr') as 'tr' | 'en' | 'fr'
   const refresh = body.refresh === true
-  const ids = Array.from(
-    new Set(
-      [
-        ...(Array.isArray(body.survey_ids) ? body.survey_ids : []),
-        body.survey_id ? String(body.survey_id) : '',
-      ]
-        .map((x) => String(x || '').trim())
-        .filter(Boolean)
-    )
-  )
+  const ids = normalizeSurveyIds([
+    ...(Array.isArray(body.survey_ids) ? body.survey_ids : []),
+    body.survey_id ? String(body.survey_id) : '',
+  ])
   if (!ids.length) return NextResponse.json({ success: false, error: 'survey_id gerekli' }, { status: 400 })
 
   // Org doğrulaması her anket için ayrı
@@ -261,26 +321,49 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: 'identity_not_configured' }, { status: 400 })
   }
 
-  // Tek anket + refresh yok → kayıtlı identity raporu varsa AI çağırma (ai-analyze GET cache deseni).
-  if (ids.length === 1 && !refresh) {
-    const cached = await loadIdentityCache(supabase, ids[0])
+  // Refresh yok → kayıtlı identity raporu varsa AI çağırma (tek + birleşik).
+  if (!refresh) {
+    const cached = await loadIdentityCache(supabase, ids)
     if (cached) {
-      const bundle = await loadSurveyBundle(supabase, ids[0])
-      const analyticsCached = computeSurveyAnalytics(
-        bundle.questions as any,
-        bundle.responses as any,
-        bundle.answers
-      )
-      const codesCached = await resolveQuestionCodesByText({
-        organizationId: orgId,
-        questions: (bundle.questions as any[]).map((q) => ({ id: String(q.id), text: String(q.text || '') })),
-        supabase,
-      })
+      // Roll-up'ı taze hesapla; rapor önbellekten.
+      let analyticsCached
+      let codesCached: Record<string, string> = {}
+      if (ids.length === 1) {
+        const bundle = await loadSurveyBundle(supabase, ids[0])
+        analyticsCached = computeSurveyAnalytics(bundle.questions as any, bundle.responses as any, bundle.answers)
+        codesCached = await resolveQuestionCodesByText({
+          organizationId: orgId,
+          questions: (bundle.questions as any[]).map((q) => ({ id: String(q.id), text: String(q.text || '') })),
+          supabase,
+        })
+      } else {
+        const { combineSurveyAnalytics } = await import('@/lib/server/survey-combine')
+        const inputs = []
+        for (const sv of surveys) {
+          const bundle = await loadSurveyBundle(supabase, sv.id)
+          const codes = await resolveQuestionCodesByText({
+            organizationId: orgId,
+            questions: (bundle.questions as any[]).map((q) => ({ id: String(q.id), text: String(q.text || '') })),
+            supabase,
+          })
+          inputs.push({
+            surveyId: sv.id,
+            title: sv.title,
+            questions: bundle.questions as any,
+            responses: bundle.responses as any,
+            answers: bundle.answers,
+            questionCodeById: codes,
+          })
+        }
+        const combined = combineSurveyAnalytics(inputs)
+        analyticsCached = combined.analytics
+        codesCached = combined.questionCodeById
+      }
       const rollupCached = computeIdentityRollup(analyticsCached, config, codesCached)
       return NextResponse.json({
         success: true,
         from_cache: true,
-        report: (cached as any).payload,
+        report: stripCombinedIdsMeta((cached as any).payload),
         rollup: rollupCached,
         model: (cached as any).model,
         response_count: (cached as any).response_count,
@@ -359,36 +442,37 @@ export async function POST(req: NextRequest) {
   }
 
   const report = ai.data
-  // Tek anket için önbelleğe yaz. kind='identity' CHECK'te olmalı
-  // (sql/survey-ai-kind-identity.sql). Insert başarısız olsa da AI yanıtı döner;
-  // hata sunucu loguna yazılır — sessiz yutulmaz.
-  if (ids.length === 1) {
-    try {
-      if (isPgEnabled()) {
-        await withActor(buildActor(s), async (c) => {
-          await c.query(
-            `insert into survey_ai_analyses (survey_id, kind, payload, model, response_count)
-               values ($1, $2, $3::jsonb, $4, $5)`,
-            [ids[0], 'identity', JSON.stringify(report), ai.model, analytics.responseCount]
-          )
-        })
-      } else {
-        const { error: insertErr } = await supabase.from('survey_ai_analyses').insert({
-          survey_id: ids[0],
-          kind: 'identity',
-          payload: report as any,
-          model: ai.model,
-          response_count: analytics.responseCount,
-        })
-        if (insertErr) throw insertErr
-      }
-    } catch (err) {
-      console.error('[identity-analyze] survey_ai_analyses insert failed', {
-        survey_id: ids[0],
-        kind: 'identity',
-        error: err instanceof Error ? err.message : String(err),
+  // Önbelleğe yaz (tek + birleşik). kind='identity' CHECK'te olmalı
+  // (sql/survey-ai-kind-identity.sql). Birleşikte __combined_ids meta ile ayrılır.
+  const anchor = combinedAnchorId(ids)!
+  const payloadToStore =
+    ids.length > 1 ? withCombinedIdsMeta(report as any, ids) : (report as any)
+  try {
+    if (isPgEnabled()) {
+      await withActor(buildActor(s), async (c) => {
+        await c.query(
+          `insert into survey_ai_analyses (survey_id, kind, payload, model, response_count)
+             values ($1, $2, $3::jsonb, $4, $5)`,
+          [anchor, 'identity', JSON.stringify(payloadToStore), ai.model, analytics.responseCount]
+        )
       })
+    } else {
+      const { error: insertErr } = await supabase.from('survey_ai_analyses').insert({
+        survey_id: anchor,
+        kind: 'identity',
+        payload: payloadToStore as any,
+        model: ai.model,
+        response_count: analytics.responseCount,
+      })
+      if (insertErr) throw insertErr
     }
+  } catch (err) {
+    console.error('[identity-analyze] survey_ai_analyses insert failed', {
+      survey_id: anchor,
+      kind: 'identity',
+      combined: ids.length > 1,
+      error: err instanceof Error ? err.message : String(err),
+    })
   }
 
   return NextResponse.json({

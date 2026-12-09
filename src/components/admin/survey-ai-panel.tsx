@@ -10,10 +10,12 @@ type Cached = { report: SurveyAiReport; model: string | null; response_count: nu
 
 export function SurveyAiPanel({
   surveyId,
+  surveyIds,
   lang,
   responseCount,
 }: {
-  surveyId: string
+  surveyId?: string
+  surveyIds?: string[]
   lang: Lang
   responseCount: number
 }) {
@@ -28,12 +30,23 @@ export function SurveyAiPanel({
   // Açık uçlu ham metin varsayılan olarak GİTMEZ; yönetici bilerek işaretler.
   const [includeOpenText, setIncludeOpenText] = useState(false)
 
+  const idsKey = (surveyIds?.length ? surveyIds : surveyId ? [surveyId] : []).join(',')
+  const ids = idsKey ? idsKey.split(',').filter(Boolean) : []
+
   useEffect(() => {
     let alive = true
     ;(async () => {
+      if (!ids.length) {
+        setLoadingCache(false)
+        return
+      }
       setLoadingCache(true)
       try {
-        const resp = await fetch(`/api/admin/surveys/ai-analyze?survey_id=${encodeURIComponent(surveyId)}`)
+        const qs =
+          ids.length === 1
+            ? `survey_id=${encodeURIComponent(ids[0])}`
+            : `ids=${encodeURIComponent(ids.join(','))}`
+        const resp = await fetch(`/api/admin/surveys/ai-analyze?${qs}`)
         const payload = (await resp.json().catch(() => ({}))) as any
         if (!alive) return
         const cached: Cached = payload?.cached || null
@@ -50,15 +63,20 @@ export function SurveyAiPanel({
     return () => {
       alive = false
     }
-  }, [surveyId])
+  }, [idsKey])
 
   const runAnalysis = useCallback(async () => {
+    if (!ids.length) return
     setRunning(true)
     try {
+      const body =
+        ids.length === 1
+          ? { survey_id: ids[0], lang, include_open_text: includeOpenText, refresh: !!report }
+          : { survey_ids: ids, lang, include_open_text: includeOpenText, refresh: !!report }
       const resp = await fetch('/api/admin/surveys/ai-analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ survey_id: surveyId, lang, include_open_text: includeOpenText }),
+        body: JSON.stringify(body),
       })
       const payload = (await resp.json().catch(() => ({}))) as any
       if (!resp.ok || !payload?.success) {
@@ -82,14 +100,18 @@ export function SurveyAiPanel({
         return
       }
       setReport(payload.report)
-      setMeta({ model: payload.model, response_count: payload.response_count, created_at: new Date().toISOString() })
+      setMeta({
+        model: payload.model,
+        response_count: payload.response_count,
+        created_at: payload.cached_at || new Date().toISOString(),
+      })
       toast(t('surveyAiDone', lang), 'success')
     } catch (e: any) {
       toast(e?.message || t('surveyAiFailed', lang), 'error')
     } finally {
       setRunning(false)
     }
-  }, [surveyId, lang, includeOpenText])
+  }, [idsKey, lang, includeOpenText, report])
 
   if (loadingCache) {
     return (
