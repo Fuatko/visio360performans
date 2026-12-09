@@ -50,8 +50,6 @@ type IdentityReport = {
   swot?: {
     strengths?: Array<{ name: string; detail?: string }>
     weaknesses?: Array<{ name: string; detail?: string }>
-    opportunities?: Array<{ name: string; detail?: string }>
-    threats?: Array<{ name: string; detail?: string }>
   }
   strongestCriteria?: Array<{ id: string; name: string; perceptionScore: number }>
   weakestCriteria?: Array<{ id: string; name: string; perceptionScore: number }>
@@ -204,9 +202,13 @@ export function SurveyIdentityPanel({
                       <Badge variant="gray">
                         {t('surveyIdentitySelfAssessment', lang)}: {d.selfAssessment ?? '—'}
                       </Badge>
-                      <Badge variant="warning">
-                        {t('surveyNoOpinion', lang)}: %{d.noOpinionPct}
-                      </Badge>
+                      {!d.covered || d.perceptionScore == null ? (
+                        <Badge variant="gray">{t('surveyIdentityDimNotMeasured', lang)}</Badge>
+                      ) : (
+                        <Badge variant="warning">
+                          {t('surveyNoOpinion', lang)}: %{d.noOpinionPct}
+                        </Badge>
+                      )}
                     </div>
                   </div>
                   {open ? <ChevronDown className="w-4 h-4 text-[var(--muted)]" /> : <ChevronRight className="w-4 h-4 text-[var(--muted)]" />}
@@ -307,8 +309,6 @@ export function SurveyIdentityPanel({
                 [
                   ['strengths', 'swotStrengths'],
                   ['weaknesses', 'swotWeaknesses'],
-                  ['opportunities', 'swotOpportunities'],
-                  ['threats', 'swotThreats'],
                 ] as const
               ).map(([key, labelKey]) => (
                 <div key={key} className="rounded-lg border border-[var(--border)] p-3">

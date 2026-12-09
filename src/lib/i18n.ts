@@ -291,6 +291,11 @@ export const dict: Dict = {
     en: 'Survey does not cover this criterion',
     fr: 'L’enquête ne couvre pas ce critère',
   },
+  surveyIdentityDimNotMeasured: {
+    tr: 'Bu anketlerde ölçülmüyor',
+    en: 'Not measured in these surveys',
+    fr: 'Non mesuré dans ces enquêtes',
+  },
   surveyIdentityUncoveredList: {
     tr: 'Kapsanmayan ölçütler',
     en: 'Uncovered criteria',

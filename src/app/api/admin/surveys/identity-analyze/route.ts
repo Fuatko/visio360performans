@@ -441,7 +441,14 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  const report = ai.data
+  // Çerçeve SWOT yalnız S/W; model eski şemayla O/T dönerse düşür.
+  const report: IdentityAiReport = {
+    ...ai.data,
+    swot: {
+      strengths: Array.isArray(ai.data?.swot?.strengths) ? ai.data.swot.strengths : [],
+      weaknesses: Array.isArray(ai.data?.swot?.weaknesses) ? ai.data.swot.weaknesses : [],
+    },
+  }
   // Önbelleğe yaz (tek + birleşik). kind='identity' CHECK'te olmalı
   // (sql/survey-ai-kind-identity.sql). Birleşikte __combined_ids meta ile ayrılır.
   const anchor = combinedAnchorId(ids)!

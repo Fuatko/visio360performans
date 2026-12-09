@@ -15,11 +15,10 @@ export type IdentityAiMeasure = { criterionId: string; criterionName: string; ac
 
 export type IdentityAiReport = {
   executiveSummary: string
+  /** Çerçeve iç öz-değerlendirme: yalnız güçlü / zayıf (fırsat-tehdit yok). */
   swot: {
     strengths: Array<{ name: string; detail?: string; score?: number }>
     weaknesses: Array<{ name: string; detail?: string; score?: number }>
-    opportunities: Array<{ name: string; detail?: string; score?: number }>
-    threats: Array<{ name: string; detail?: string; score?: number }>
   }
   strongestCriteria: Array<{ id: string; name: string; perceptionScore: number }>
   weakestCriteria: Array<{ id: string; name: string; perceptionScore: number }>
@@ -87,12 +86,9 @@ export function buildIdentityNumericSwot(rollup: IdentityRollup, lang: string) {
   const high = rollup.scale.min + (rollup.scale.max - rollup.scale.min) * 0.7
   const strengths = scored.filter((s) => s.score >= high).slice(0, 5)
   const weaknesses = scored.filter((s) => s.score < mid).slice(-5).reverse()
-  const opportunities = scored.filter((s) => s.score >= mid && s.score < high).slice(0, 5)
   return {
     strengths: strengths.map((s) => ({ name: s.name, score: s.score })),
     weaknesses: weaknesses.map((s) => ({ name: s.name, score: s.score })),
-    opportunities: opportunities.map((s) => ({ name: s.name, score: s.score })),
-    threats: [],
   }
 }
 
@@ -145,9 +141,7 @@ export function buildIdentityAiPrompt(input: {
   "executiveSummary": "string (3-5 sentences in framework language)",
   "swot": {
     "strengths": [{"name":"string","detail":"string","score":number}],
-    "weaknesses": [{"name":"string","detail":"string","score":number}],
-    "opportunities": [{"name":"string","detail":"string","score":number}],
-    "threats": [{"name":"string","detail":"string","score":number}]
+    "weaknesses": [{"name":"string","detail":"string","score":number}]
   },
   "strongestCriteria": [{"id":"string","name":"string","perceptionScore":number}],
   "weakestCriteria": [{"id":"string","name":"string","perceptionScore":number}],
@@ -171,7 +165,8 @@ export function buildIdentityAiPrompt(input: {
     schema,
     '',
     'Kurallar:',
-    '- SWOT her kategoride 2-5 madde; yalnız covered ölçütlerden.',
+    '- swot yalnız strengths ve weaknesses; her biri 2-5 madde; yalnız covered ölçütlerden.',
+    '- Fırsat / tehdit (opportunities / threats) ÜRETME — bu çerçeve dışsal SWOT değil, iç öz-değerlendirme okumasıdır.',
     '- strongestCriteria ve weakestCriteria en fazla 3; perceptionScore alanını kullan.',
     '- reinforce tam 2 ölçüt; her biri için tam 2 somut tedbir (actions).',
     '- "Fikrim yok" oranı yüksekse bunu düşük puanla karıştırma; bilinirlik/uygulama boşluğu olarak yaz.',
